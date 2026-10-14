@@ -1,0 +1,32 @@
+# API keys and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local vector database
+data/vectordb/
+
+# Private documents
+data/raw/
+data/processed/
+
+# Frontend dependencies
+node_modules/
+frontend/dist/
+
+# Editor files
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
