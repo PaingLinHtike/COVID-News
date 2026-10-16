@@ -1,9 +1,26 @@
-uv
+
+# API Backend
+fastapi
 uvicorn
-chromadb
+
+# CSV Data Processing
+pandas
+
+# RAG Framework
+langchain-core
+langchain-community
+langchain-text-splitters
+
+# Embedding Model
 sentence-transformers
+
+# Vector Database
+chromadb
+
+# LLM Providers
 openai
 google-genai
-fastapi
+
+# Configuration
 python-dotenv
-pandas
+pyyaml
