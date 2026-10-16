@@ -1,0 +1,30 @@
+# ==================================
+# CHUNKING METHOD
+# ==================================
+method:
+
+# ==================================
+# CHUNKING HYPERPARAMETERS
+# ==================================
+chunk_size:
+chunk_overlap:
+
+# ==================================
+# TEXT SPLITTER SETTINGS
+# ==================================
+separators:
+length_function:
+keep_separator:
+
+# ==================================
+# DOCUMENT PROCESSING
+# ==================================
+strip_whitespace:
+add_start_index:
+
+# ==================================
+# METADATA SETTINGS
+# ==================================
+preserve_metadata:
+include_source:
+include_page_number:

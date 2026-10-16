@@ -1,0 +1,31 @@
+# ==================================
+# SEARCH METHOD
+# ==================================
+search_type:
+
+# ==================================
+# RETRIEVAL HYPERPARAMETERS
+# ==================================
+k:
+fetch_k:
+lambda_mult:
+score_threshold:
+
+# ==================================
+# SEARCH FILTERS
+# ==================================
+metadata_filter:
+
+# ==================================
+# HYBRID SEARCH
+# ==================================
+enable_hybrid_search:
+semantic_weight:
+keyword_weight:
+
+# ==================================
+# RERANKING
+# ==================================
+enable_reranking:
+reranker_model:
+reranker_top_k:

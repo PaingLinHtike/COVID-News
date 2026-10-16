@@ -1,0 +1,32 @@
+# ==================================
+# LLM PROVIDER
+# ==================================
+provider:
+model:
+
+# ==================================
+# GENERATION HYPERPARAMETERS
+# ==================================
+temperature:
+top_p:
+top_k:
+max_output_tokens:
+stop_sequences:
+
+# ==================================
+# CONTEXT SETTINGS
+# ==================================
+context_budget_tokens:
+
+# ==================================
+# PROMPT SETTINGS
+# ==================================
+system_prompt:
+answer_prompt:
+rewrite_prompt:
+
+# ==================================
+# API SETTINGS
+# ==================================
+timeout_seconds:
+max_retries:

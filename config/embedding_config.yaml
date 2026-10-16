@@ -1,0 +1,34 @@
+# ==================================
+# EMBEDDING MODEL
+# ==================================
+provider:
+model:
+
+# ==================================
+# EMBEDDING HYPERPARAMETERS
+# ==================================
+device:
+batch_size:
+normalize_embeddings:
+
+# ==================================
+# DOCUMENT EMBEDDING
+# ==================================
+document_prefix:
+
+# ==================================
+# QUERY EMBEDDING
+# ==================================
+query_prefix:
+
+# ==================================
+# VECTOR DATABASE
+# ==================================
+vector_database:
+persist_directory:
+collection_name:
+
+# ==================================
+# VECTOR SEARCH DISTANCE
+# ==================================
+distance_metric:
