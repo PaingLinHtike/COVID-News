@@ -1,26 +1,48 @@
-# API Backend
-fastapi
-uvicorn
 
-# CSV Data Processing
+# ==================================
+# PYTHON AI API (REST API)
+# ==================================
+fastapi
+uvicorn[standard]
+
+# ==================================
+# CSV DATA PROCESSING
+# ==================================
 pandas
 
-# RAG Framework
+# ==================================
+# RAG FRAMEWORK
+# ==================================
 langchain-core
 langchain-community
 langchain-text-splitters
-langchain-experimental
+langchain-chroma
 
-# Embedding Model
+# ==================================
+# EMBEDDING MODEL & TOKENIZER
+# ==================================
 sentence-transformers
+transformers
 
-# Vector Database
+# ==================================
+# VECTOR DATABASE
+# ==================================
 chromadb
 
-# LLM Providers
+# ==================================
+# LLM PROVIDERS
+# ==================================
 openai
 google-genai
 
-# Configuration
+# ==================================
+# CONFIGURATION
+# ==================================
 python-dotenv
 pyyaml
+
+# ==================================
+# API COMMUNICATION & TESTING
+# ==================================
+httpx
+pytest
