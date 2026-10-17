@@ -1,34 +1,36 @@
 # ==================================
 # EMBEDDING MODEL
 # ==================================
-provider:
-model:
+provider: sentence_transformers
+model: intfloat/multilingual-e5-small
 
 # ==================================
 # EMBEDDING HYPERPARAMETERS
 # ==================================
-device:
-batch_size:
-normalize_embeddings:
+device: auto
+batch_size: 32
+normalize_embeddings: true
+show_progress_bar: true
 
 # ==================================
 # DOCUMENT EMBEDDING
 # ==================================
-document_prefix:
+document_prefix: "passage: "
 
 # ==================================
 # QUERY EMBEDDING
 # ==================================
-query_prefix:
+query_prefix: "query: "
 
 # ==================================
 # VECTOR DATABASE
 # ==================================
-vector_database:
-persist_directory:
-collection_name:
+vector_database: chromadb
+persist_directory: data/vectordb/chroma
+collection_name: qa_chunks
+upsert_batch_size: 500
 
 # ==================================
 # VECTOR SEARCH DISTANCE
 # ==================================
-distance_metric:
+distance_metric: cosine
