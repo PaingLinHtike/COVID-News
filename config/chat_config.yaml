@@ -1,41 +1,41 @@
 # ==================================
 # CHAT HISTORY
 # ==================================
-enable_history:
-save_conversations:
+enable_history: true
+save_conversations: false
 
 # ==================================
 # HISTORY LIMITS
 # ==================================
-history_max_messages:
-history_max_tokens:
+history_max_messages: 20
+history_max_tokens: 2000
 
 # ==================================
 # QUESTION REFORMULATION
 # ==================================
-rewrite_followup_questions:
+rewrite_followup_questions: true
 
 # ==================================
 # CONVERSATION STORAGE
 # ==================================
-history_storage:
-database_url_env:
+history_storage: in_memory
+database_url_env: CHAT_DATABASE_URL
 
 # ==================================
 # SESSION MANAGEMENT
 # ==================================
-enable_sessions:
-session_timeout_minutes:
+enable_sessions: true
+session_timeout_minutes: 60
 
 # ==================================
 # CONVERSATION MEMORY
 # ==================================
-enable_memory_summary:
-summary_max_tokens:
+enable_memory_summary: false
+summary_max_tokens: 500
 
 # ==================================
 # LONG-TERM SEMANTIC MEMORY
 # ==================================
-enable_semantic_memory:
-memory_collection_name:
-memory_retrieval_k:
+enable_semantic_memory: false
+memory_collection_name: chat_memory
+memory_retrieval_k: 3
