@@ -23,7 +23,7 @@ def load_processed_data():
 
     langchain_documents = []
 
-    for index, row in load_processed_data().iterrows():
+    for index, row in df.iterrows():
         document = Document(
             page_content=(
                 f"Question: {row["question"]}\n"
@@ -38,5 +38,5 @@ def load_processed_data():
         )
         langchain_documents.append(document)
 
-        return langchain_documents
+    return langchain_documents
 
