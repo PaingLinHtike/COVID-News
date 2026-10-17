@@ -33,6 +33,7 @@ def load_processed_data():
                 "index": int(index),
                 "source": row["source"],
                 "url": row["url"],
+                "question": row["question"],
             }
         )
         langchain_documents.append(document)
