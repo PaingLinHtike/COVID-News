@@ -1,0 +1,101 @@
+{
+  "metrics": {
+    "cases": 10,
+    "average_token_f1": 0.6397809870809505,
+    "average_semantic_similarity": 0.9447710037231445,
+    "semantic_threshold": 0.75,
+    "semantic_pass_rate": 1.0
+  },
+  "results": [
+    {
+      "id": "shared_home_isolation",
+      "query": "How should someone quarantine while sharing a home with other people?",
+      "reference_answer": "If you're living with people who are not in isolation, wear a mask when you're in the same room as them. It's best to sleep in a different room to your partner, avoid spending time in communal areas and use a separate bathroom, if possible.\nWash your hands with soap and water for 20 seconds before entering areas used by others and after using the bathroom.",
+      "generated_answer": "Based on the retrieved context, someone isolating in a shared home should wear a mask when in the same room as others, ideally sleep in a different room from their partner, avoid communal areas, and use a separate bathroom if possible. They should also wash their hands with soap and water for 20 seconds before entering areas used by others and after using the bathroom [1].",
+      "token_f1": 0.6814814814814815,
+      "semantic_similarity": 0.9560003280639648,
+      "semantic_pass": true
+    },
+    {
+      "id": "domestic_travel",
+      "query": "Is domestic travel recommended during the coronavirus outbreak?",
+      "reference_answer": "The Prime Minister has also said all \"non-essential\" travel within Australia should be cancelled. Western Australia, South Australia, Queensland, Northern Territory and Tasmania have essentially closed their borders - any arrivals are required to self-isolate for 14 days.",
+      "generated_answer": "No. The Prime Minister has said all \"non-essential\" travel within Australia should be cancelled, and several states and territories have essentially closed their borders, requiring arrivals to self-isolate for 14 days [1].",
+      "token_f1": 0.7397260273972601,
+      "semantic_similarity": 0.9649306535720825,
+      "semantic_pass": true
+    },
+    {
+      "id": "children_infection",
+      "query": "Can children catch COVID-19?",
+      "reference_answer": "Yes, but kids rarely have severe symptoms.\n\nReports from China include children who have contracted COVID-19, but those children typically had very mild symptoms and the majority of cases were diagnosed in adults. Severe complications from coronavirus, like acute respiratory distress syndrome and septic shock, are rare among kids. Similar to adults, children with underlying health problems may be at increased risk risk for complications associated with COVID-19.\n",
+      "generated_answer": "Yes. Children can contract COVID-19, though they rarely have severe symptoms; severe complications are rare among kids, and those with underlying health problems may be at increased risk [1].",
+      "token_f1": 0.5,
+      "semantic_similarity": 0.9618926644325256,
+      "semantic_pass": true
+    },
+    {
+      "id": "safe_sex",
+      "query": "How can people practice safer sex during a pandemic?",
+      "reference_answer": "If you live with your partner, they count as being part of your household. If neither of you is showing coronavirus symptoms and you are already in close contact, having sex won't increase the likelihood of you catching the virus from one another. If one person does have symptoms, they should be self-isolating in a separate room.\nUsing contraception such as condoms won't alter your risk of catching the virus, as having sex will bring you into close physical contact anyway.\n\"If you are going to touch each other's genitals it's likely that you will potentially be kissing at the same time - and we know the virus is passed through saliva,\" Dr Alex George told the BBC's Newsbeat.\n\"Essentially, any possibility of transfer of coronavirus - from your mouth to your hands, to genitals, to someone else's nose or mouth - increases the risk of passing on coronavirus.\"",
+      "generated_answer": "Based on the retrieved context, people can practice safer sex during a pandemic by following these points:\n\n- If you live with your partner, they count as part of your household. If neither of you shows coronavirus symptoms and you are already in close contact, having sex won't increase the likelihood of catching the virus from one another. If one person has symptoms, they should self-isolate in a separate room [1].\n- Using contraception such as condoms won't alter your risk of catching the virus, since having sex brings you into close physical contact anyway [1].\n- Close contact such as touching each other's genitals and kissing can increase risk, because the virus is passed through saliva and can transfer from mouth to hands, to genitals, to someone else's nose or mouth [1].\n\nThe context does not provide further specific guidance beyond these points.",
+      "token_f1": 0.7023411371237458,
+      "semantic_similarity": 0.9602847099304199,
+      "semantic_pass": true
+    },
+    {
+      "id": "student_loans",
+      "query": "Does the coronavirus relief bill provide help with student loans?",
+      "reference_answer": "Federal student loan borrowers would get a reprieve from payments until October and any interest that would have accrued during that period would be waived.\r\nThe agreement also allows students to keep any unspent money from Pell Grants or student loans and prevents students who have to leave school due to the pandemic from losing eligibility for future Pell Grants.\r\nI should also note the bill explicitly allows colleges and universities to pay students for work-study programs even if they are unable to work.",
+      "generated_answer": "Yes. Federal student loan borrowers would get a reprieve from payments until October, and any interest that would have accrued during that period would be waived [1]. The bill also lets students keep unspent money from Pell Grants or student loans and prevents students who leave school due to the pandemic from losing eligibility for future Pell Grants [1].",
+      "token_f1": 0.7638888888888888,
+      "semantic_similarity": 0.9436076879501343,
+      "semantic_pass": true
+    },
+    {
+      "id": "suspected_infection",
+      "query": "What should I do when someone close to me thinks they have coronavirus?",
+      "reference_answer": "Don’t visit family members with suspected illness – keep up with them virtually.\n If that loved one lives with you, limit contact with them and avoid using the same bathroom or bedroom, the CDC advises.\n If they’ve been diagnosed, they may be able to recover at home in isolation. Separate yourself as much as possible from your infected family member and keep animals away, too. Continue to use separate restrooms and regularly disinfect them with EPA-approved products.\n Stock up on groceries and household supplies for them while they can’t travel outside and minimize trips to stores. Wash your hands frequently and avoid sharing personal items with the infected person.\n If you suspect you’re developing symptoms, stay home and call your physician.",
+      "generated_answer": "Based on the retrieved context [1], if a loved one suspects they have coronavirus:\n\n- Don't visit them in person — keep in touch virtually.\n- If they live with you, limit contact with them and avoid sharing the same bathroom or bedroom.\n- If they're diagnosed, they may recover at home in isolation; separate yourself as much as possible and keep animals away too.\n- Use separate restrooms and regularly disinfect them with EPA-approved products.\n- Stock up on groceries and household supplies for them and minimize trips to stores.\n- Wash your hands frequently and avoid sharing personal items with them.\n- If you suspect you're developing symptoms, stay home and call your physician.",
+      "token_f1": 0.7932489451476793,
+      "semantic_similarity": 0.945035457611084,
+      "semantic_pass": true
+    },
+    {
+      "id": "covid_vs_flu",
+      "query": "How does COVID-19 differ from seasonal influenza?",
+      "reference_answer": "The flu and the coronavirus can cause similar symptoms — a whole-body malaise, with a fever, a dry cough and a noticeable shortness of breath — but[ ](https://www.nytimes.com/2020/02/29/health/coronavirus-flu.html)[there are differences](https://www.nytimes.com/2020/02/29/health/coronavirus-flu.html). Because the symptoms are so similar, doctors will sometimes rule out the flu first.  Spring allergy season tends to trigger many of the same symptoms in many people, adding another diagnostic wrinkle.",
+      "generated_answer": "COVID-19 and seasonal influenza can cause similar symptoms—whole-body malaise, fever, dry cough, and noticeable shortness of breath—but there are differences between them [1]. Because the symptoms are so similar, doctors will sometimes rule out the flu first [1].",
+      "token_f1": 0.544,
+      "semantic_similarity": 0.9593459963798523,
+      "semantic_pass": true
+    },
+    {
+      "id": "airline_contact",
+      "query": "What can I do when I cannot reach my airline by phone?",
+      "reference_answer": "“Obviously, the 800 numbers are overwhelmed,” said Michael Holtz, the founder and chief executive of SmartFlyer, a luxury travel agency.  Many airlines in the United States have informed travelers that they could expect longer wait times to speak to a customer service agent. Some have redirected callers to their websites and their apps, or asked travelers to leave their contact information for an agent.  Contacting an airline via social media platforms like Twitter and Facebook may be your best option right now.  “My advice is to use technology,” he said.",
+      "generated_answer": "Based on the retrieved context, you can try contacting the airline through social media platforms like Twitter and Facebook, which \"may be your best option right now.\" The advice given is to \"use technology,\" since the 800 numbers are overwhelmed and some airlines have redirected callers to their websites and apps or asked travelers to leave their contact information for an agent [1].",
+      "token_f1": 0.65359477124183,
+      "semantic_similarity": 0.9009404182434082,
+      "semantic_pass": true
+    },
+    {
+      "id": "collect_stranded_person",
+      "query": "Am I allowed to drive to collect a person who is stranded?",
+      "reference_answer": "Can I go out in my vehicle to pick up someone who is stranded somewhere?\nYes, you can but only if the person concerned is not stranded outside the city limits",
+      "generated_answer": "Yes, you can drive to pick up someone who is stranded, but only if that person is not stranded outside the city limits [1].",
+      "token_f1": 0.7636363636363636,
+      "semantic_similarity": 0.9530295133590698,
+      "semantic_pass": true
+    },
+    {
+      "id": "intentional_infection",
+      "query": "Should a healthy young person intentionally catch coronavirus to gain immunity?",
+      "reference_answer": "No, for several reasons, says Peter Hotez, dean of the National School ofTropical Medicine at Baylor College of Medicine.While a protective antibody is generated in those who are infected,[scientists are not yetsure](https://www.usatoday.com/story/news/health/2020/03/12/coronavirus-reader-questions-answered-symptoms-testing-elderly/5012457002/) whether thatimmunity will last for a short period of time, for years or for life. Some saythe possibility of reinfection is very likely.Moreover, a [new federal health reportsays](https://www.usatoday.com/story/news/health/2020/03/19/coronavirus-illnesses-can-serious-young-adults-cdc-report/2874271001/) Americans of allages have faced serious health complications amid the outbreak. Data from theCDC show that among the roughly 12% of COVID-19 cases in the U.S. known toneed hospitalizations, about 1 in 5 were among people ages 20 to 44. Anywherefrom 14% to 21% of adults ages 20 to 44 with COVID-19 have been hospitalized,the CDC data estimates. Two to 4% of cases led to ICU admissions, and lessthan 1% were fatal.Finally, it's important to avoid getting and spreading the virus. While theyoung may not be the most at risk, they're carrying the disease to those whoare more vulnerable, such as older people and those with underlyingconditions. Dr. Deborah Birx, a member of the White House coronavirus taskforce, on Wednesday urged \"the millennial generation\" to take specialprecautions. \"You have the potential to spread it,\" she said.",
+      "generated_answer": "No. A healthy young person should not intentionally catch the coronavirus to gain immunity. It is not known whether any protective immunity would last, and reinfection is considered very likely by some; serious complications and hospitalizations have also occurred among young adults; and young people can spread the virus to more vulnerable people [1].",
+      "token_f1": 0.25589225589225595,
+      "semantic_similarity": 0.9026426076889038,
+      "semantic_pass": true
+    }
+  ]
+}

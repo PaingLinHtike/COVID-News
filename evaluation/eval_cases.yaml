@@ -1,0 +1,40 @@
+- id: shared_home_isolation
+  query: How should someone quarantine while sharing a home with other people?
+  expected_index: 6
+
+- id: domestic_travel
+  query: Is domestic travel recommended during the coronavirus outbreak?
+  expected_index: 7
+  relevant_indices: [7, 21, 46, 293, 443]
+
+- id: children_infection
+  query: Can children catch COVID-19?
+  expected_index: 25
+
+- id: safe_sex
+  query: How can people practice safer sex during a pandemic?
+  expected_index: 60
+
+- id: student_loans
+  query: Does the coronavirus relief bill provide help with student loans?
+  expected_index: 80
+
+- id: suspected_infection
+  query: What should I do when someone close to me thinks they have coronavirus?
+  expected_index: 100
+
+- id: covid_vs_flu
+  query: How does COVID-19 differ from seasonal influenza?
+  expected_index: 250
+
+- id: airline_contact
+  query: What can I do when I cannot reach my airline by phone?
+  expected_index: 300
+
+- id: collect_stranded_person
+  query: Am I allowed to drive to collect a person who is stranded?
+  expected_index: 400
+
+- id: intentional_infection
+  query: Should a healthy young person intentionally catch coronavirus to gain immunity?
+  expected_index: 450

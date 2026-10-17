@@ -1,0 +1,205 @@
+{
+  "metrics": {
+    "cases": 10,
+    "k": 5,
+    "hit_at_1": 0.8,
+    "hit_at_k": 1.0,
+    "mrr": 0.8833333333333334
+  },
+  "results": [
+    {
+      "id": "shared_home_isolation",
+      "query": "How should someone quarantine while sharing a home with other people?",
+      "expected_index": 6,
+      "relevant_indices": [
+        6
+      ],
+      "retrieved_indices": [
+        240,
+        3,
+        6,
+        265,
+        240
+      ],
+      "rank": 3,
+      "hit_at_1": false,
+      "hit_at_k": true,
+      "reciprocal_rank": 0.3333333333333333
+    },
+    {
+      "id": "domestic_travel",
+      "query": "Is domestic travel recommended during the coronavirus outbreak?",
+      "expected_index": 7,
+      "relevant_indices": [
+        7,
+        21,
+        46,
+        293,
+        443
+      ],
+      "retrieved_indices": [
+        293,
+        443,
+        21,
+        46,
+        209
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "children_infection",
+      "query": "Can children catch COVID-19?",
+      "expected_index": 25,
+      "relevant_indices": [
+        25
+      ],
+      "retrieved_indices": [
+        25,
+        91,
+        274,
+        194,
+        190
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "safe_sex",
+      "query": "How can people practice safer sex during a pandemic?",
+      "expected_index": 60,
+      "relevant_indices": [
+        60
+      ],
+      "retrieved_indices": [
+        60,
+        60,
+        371,
+        266,
+        18
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "student_loans",
+      "query": "Does the coronavirus relief bill provide help with student loans?",
+      "expected_index": 80,
+      "relevant_indices": [
+        80
+      ],
+      "retrieved_indices": [
+        80,
+        129,
+        228,
+        435,
+        331
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "suspected_infection",
+      "query": "What should I do when someone close to me thinks they have coronavirus?",
+      "expected_index": 100,
+      "relevant_indices": [
+        100
+      ],
+      "retrieved_indices": [
+        100,
+        238,
+        85,
+        20,
+        45
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "covid_vs_flu",
+      "query": "How does COVID-19 differ from seasonal influenza?",
+      "expected_index": 250,
+      "relevant_indices": [
+        250
+      ],
+      "retrieved_indices": [
+        204,
+        250,
+        37,
+        24,
+        49
+      ],
+      "rank": 2,
+      "hit_at_1": false,
+      "hit_at_k": true,
+      "reciprocal_rank": 0.5
+    },
+    {
+      "id": "airline_contact",
+      "query": "What can I do when I cannot reach my airline by phone?",
+      "expected_index": 300,
+      "relevant_indices": [
+        300
+      ],
+      "retrieved_indices": [
+        300,
+        297,
+        265,
+        253,
+        298
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "collect_stranded_person",
+      "query": "Am I allowed to drive to collect a person who is stranded?",
+      "expected_index": 400,
+      "relevant_indices": [
+        400
+      ],
+      "retrieved_indices": [
+        400,
+        293,
+        404,
+        294,
+        452
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "intentional_infection",
+      "query": "Should a healthy young person intentionally catch coronavirus to gain immunity?",
+      "expected_index": 450,
+      "relevant_indices": [
+        450
+      ],
+      "retrieved_indices": [
+        450,
+        450,
+        450,
+        247,
+        110
+      ],
+      "rank": 1,
+      "hit_at_1": true,
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0
+    }
+  ]
+}
