@@ -1,32 +1,61 @@
 # ==================================
 # LLM PROVIDER
 # ==================================
-provider:
-model:
+provider: deepseek
+model: deepseek-chat
+api_key_env: DEEPSEEK_API_KEY
+base_url: https://api.deepseek.com
 
 # ==================================
 # GENERATION HYPERPARAMETERS
 # ==================================
-temperature:
-top_p:
-top_k:
-max_output_tokens:
-stop_sequences:
+temperature: 0.2
+top_p: 0.9
+top_k: null
+max_output_tokens: 1024
+stop_sequences: []
 
 # ==================================
 # CONTEXT SETTINGS
 # ==================================
-context_budget_tokens:
+context_budget_tokens: 4000
 
 # ==================================
 # PROMPT SETTINGS
 # ==================================
-system_prompt:
-answer_prompt:
-rewrite_prompt:
+system_prompt: |
+  You are a helpful question-answering assistant. Answer using only the
+  supplied context. If the context does not contain enough information,
+  say that you do not have enough information. Do not invent facts.
+
+answer_prompt: |
+  Conversation history:
+  {chat_history}
+
+  Retrieved context:
+  {context}
+
+  User question:
+  {question}
+
+  Give a clear and concise answer based only on the retrieved context.
+  Cite supporting context using its number, such as [1] or [2].
+
+rewrite_prompt: |
+  Rewrite the follow-up question as a self-contained search query using
+  the conversation history. Preserve the user's intent and do not answer
+  the question.
+
+  Conversation history:
+  {chat_history}
+
+  Follow-up question:
+  {question}
+
+  Self-contained query:
 
 # ==================================
 # API SETTINGS
 # ==================================
-timeout_seconds:
-max_retries:
+timeout_seconds: 60
+max_retries: 3
