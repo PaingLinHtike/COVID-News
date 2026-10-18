@@ -60,6 +60,7 @@ export function Screen({
   footer,
   floatingFooter = false,
   edgeToEdge = false,
+  headerTopSpacing,
 }: PropsWithChildren<{
   activeTab?: NavKey;
   scroll?: boolean;
@@ -68,6 +69,7 @@ export function Screen({
   footer?: ReactNode;
   floatingFooter?: boolean;
   edgeToEdge?: boolean;
+  headerTopSpacing?: number;
 }>) {
   const insets = useSafeAreaInsets();
   const content = (
@@ -92,7 +94,7 @@ export function Screen({
   return (
     <SafeAreaView style={styles.screen} edges={edgeToEdge ? ['left', 'right'] : ['top', 'left', 'right']}>
       {header ? (
-        <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', flexShrink: 0, paddingTop: Math.max(16, 60 - insets.top), backgroundColor: palette.bg }}>
+        <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', flexShrink: 0, paddingTop: headerTopSpacing ?? Math.max(16, 60 - insets.top), backgroundColor: palette.bg }}>
           {header}
         </View>
       ) : null}
@@ -380,3 +382,4 @@ const styles = StyleSheet.create({
   savedLabel: { fontSize: 12, lineHeight: 16, marginTop: 2 },
   savedIcon: { position: 'absolute', right: 16, bottom: 25 },
 });
+

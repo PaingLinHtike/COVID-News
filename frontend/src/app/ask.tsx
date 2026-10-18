@@ -184,6 +184,7 @@ export default function AskScreen() {
     <Screen
       scroll={false}
       contentStyle={styles.screenContent}
+      headerTopSpacing={2}
       header={
         <View style={styles.header}>
           <Pressable
@@ -242,7 +243,7 @@ export default function AskScreen() {
               disabled={!draft.trim()}
               onPress={() => sendMessage()}
               style={({ pressed }) => [styles.sendButton, !draft.trim() && styles.sendButtonDisabled, pressed && styles.pressed]}>
-              <AppIcon name="send" color={draft.trim() ? palette.surface : palette.muted} size={26} />
+              <AppIcon name="send" color={draft.trim() ? palette.surface : palette.muted} size={22} />
             </Pressable>
           </View>
           <View style={styles.disclaimer}>
@@ -390,13 +391,13 @@ export default function AskScreen() {
 
 const styles = StyleSheet.create({
   screenContent: { flex: 1, paddingHorizontal: 0, paddingTop: 0, gap: 0, overflow: 'hidden' },
-  header: { minHeight: 82, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 14 },
-  headerButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E5EDF7', alignItems: 'center', justifyContent: 'center', shadowColor: palette.navy, shadowOpacity: 0.08, shadowRadius: 15, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  header: { minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 },
+  headerButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E5EDF7', alignItems: 'center', justifyContent: 'center', shadowColor: palette.navy, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   headerCopy: { flex: 1, alignItems: 'center', minWidth: 0, paddingHorizontal: 8 },
-  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  title: { fontSize: 18, lineHeight: 23, letterSpacing: -0.25 },
   statusRow: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.teal },
-  status: { maxWidth: 170, fontSize: 14, lineHeight: 19 },
+  status: { maxWidth: 170, fontSize: 12, lineHeight: 16 },
   blueGlow: { position: 'absolute', width: 320, height: 320, borderRadius: 160, backgroundColor: '#DCE8FF80', left: -170, top: -130 },
   tealGlow: { position: 'absolute', width: 300, height: 300, borderRadius: 150, backgroundColor: '#D5F7F180', right: -190, bottom: 10 },
   chatContent: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 24, paddingBottom: 26 },
@@ -411,11 +412,11 @@ const styles = StyleSheet.create({
   suggestion: { minHeight: 48, borderRadius: 25, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E2EAF5', shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   suggestionText: { fontSize: 15, lineHeight: 20 },
   composerArea: { width: '100%', maxWidth: 440 },
-  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  composer: { flex: 1, minHeight: 58, borderWidth: 1, borderColor: '#D9E3F0', borderRadius: 30, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', padding: 5, shadowColor: palette.navy, shadowOpacity: 0.11, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
-  addButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.blueTint, alignItems: 'center', justifyContent: 'center' },
-  messageInput: { flex: 1, minWidth: 0, height: 50, paddingHorizontal: 14, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 16, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
-  sendButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', shadowColor: palette.blue, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  composer: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: '#D9E3F099', borderRadius: 24, backgroundColor: 'transparent', flexDirection: 'row', alignItems: 'center', padding: 3 },
+  addButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF1FFB8', alignItems: 'center', justifyContent: 'center' },
+  messageInput: { flex: 1, minWidth: 0, height: 42, paddingHorizontal: 11, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 15, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
+  sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', shadowColor: palette.blue, shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   sendButtonDisabled: { backgroundColor: '#DFE7F2', shadowOpacity: 0, elevation: 0 },
   disclaimer: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 7, marginTop: 10, paddingHorizontal: 8 },
   disclaimerText: { flex: 1, fontSize: 11, lineHeight: 16, textAlign: 'center' },
