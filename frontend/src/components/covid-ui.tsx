@@ -77,7 +77,9 @@ export function Screen({
       style={[
         styles.screenContent,
         {
-          paddingTop: header ? 22 : Math.max(16, 60 - insets.top),
+          // SafeAreaView already clears the status bar, so screens without a
+          // separate header only need a small visual inset here.
+          paddingTop: header ? 22 : 8,
           paddingBottom:
             activeTab && footer
               ? 218 + insets.bottom
