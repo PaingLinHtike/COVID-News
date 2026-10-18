@@ -216,13 +216,6 @@ export default function AskScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.composerArea}>
           <View style={styles.composerRow}>
             <View style={styles.composer}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Start a new chat"
-                onPress={createNewChat}
-                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-                <AppIcon name="plus" color={palette.blue} size={28} />
-              </Pressable>
               <TextInput
                 accessibilityLabel="Message to Ask COVID AI"
                 placeholder="Type a message"
@@ -414,8 +407,7 @@ const styles = StyleSheet.create({
   composerArea: { width: '100%', maxWidth: 440 },
   composerRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   composer: { flex: 1, minHeight: 48, borderWidth: 1, borderColor: '#D9E3F099', borderRadius: 24, backgroundColor: 'transparent', flexDirection: 'row', alignItems: 'center', padding: 3 },
-  addButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#EAF1FFB8', alignItems: 'center', justifyContent: 'center' },
-  messageInput: { flex: 1, minWidth: 0, height: 42, paddingHorizontal: 11, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 15, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
+  messageInput: { flex: 1, minWidth: 0, height: 42, paddingHorizontal: 16, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 15, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
   sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', shadowColor: palette.blue, shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   sendButtonDisabled: { backgroundColor: '#DFE7F2', shadowOpacity: 0, elevation: 0 },
   disclaimer: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 7, marginTop: 10, paddingHorizontal: 8 },
