@@ -18,7 +18,7 @@ export default function SignUpScreen() {
   function createAccount() {
     setSubmitted(true);
     if (!name.trim() || !isEmail(email) || strength < 4 || !agreed) return;
-    setNotice({ title: 'Account creation preview', message: 'Your form is complete. Creating a real account will be available when authentication is connected. No account or password has been saved.' });
+    router.replace('/onboarding');
   }
 
   const requirements = [

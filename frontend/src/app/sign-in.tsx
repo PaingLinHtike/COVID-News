@@ -16,7 +16,7 @@ export default function SignInScreen() {
   function signIn() {
     setSubmitted(true);
     if (!isEmail(email) || !password) return;
-    setNotice({ title: 'Sign-in preview', message: 'This frontend preview is ready for authentication integration. Use Continue as guest to explore the app.' });
+    router.replace('/onboarding');
   }
 
   return (
@@ -51,9 +51,9 @@ export default function SignInScreen() {
 
       <View style={styles.bottom}>
         <AppText color={palette.muted} style={styles.accountText}>
-          New to COVID-19 News? <AppText weight="semibold" color={palette.blue} accessibilityRole="link" onPress={() => router.push('/sign-up')}>Create account</AppText>
+          New to COVID-19 News? <AppText weight="semibold" color={palette.blue} accessibilityRole="link" onPress={() => router.replace('/sign-up')}>Create account</AppText>
         </AppText>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/home')} style={styles.guest}>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/onboarding')} style={styles.guest}>
           <AppText weight="bold" color={palette.muted} style={styles.guestText}>Continue as guest</AppText>
         </Pressable>
       </View>
