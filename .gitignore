@@ -16,8 +16,7 @@ __pycache__/
 data/vectordb/
 
 # Private documents
-data/raw/
-data/processed/
+data
 
 # Frontend dependencies
 node_modules/
