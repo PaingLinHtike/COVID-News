@@ -42,6 +42,9 @@ const paths = {
   article: 'M3 3H17V21H5A2 2 0 0 1 3 19Z M17 7H21V19A2 2 0 0 1 17 19 M7 7H13 M7 11H13 M7 15H11',
   check: 'M5 12 10 17 19 7',
   info: 'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12Z M12 11V17 M12 7H12.01',
+  menu: 'M4 6H20 M4 12H20 M4 18H20',
+  edit: 'M4 20H8L19 9 15 5 4 16Z M14 6 18 10',
+  close: 'M5 5 19 19 M19 5 5 19',
 } as const;
 
 export type IconName = keyof typeof paths;
@@ -75,3 +78,4 @@ export function AppIcon({
     </View>
   );
 }
+

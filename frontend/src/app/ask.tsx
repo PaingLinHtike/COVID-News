@@ -1,127 +1,452 @@
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { GradientBackground } from '@/components/gradient-background';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { AppIcon, AppText, fonts, palette, Screen, SparkleMark } from '@/components/covid-ui';
+import { AppIcon, AppText, fonts, palette, Screen } from '@/components/covid-ui';
+import { GradientBackground } from '@/components/gradient-background';
+import { useProfilePreview } from '@/context/profile-preview';
+
+type ChatMessage = {
+  id: string;
+  role: 'assistant' | 'user';
+  text: string;
+};
+
+type Conversation = {
+  id: string;
+  title: string;
+  preview: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+};
+
+const suggestions = [
+  'Who should get the autumn booster?',
+  'What are common long COVID symptoms?',
+  'How can I reduce my infection risk?',
+];
+
+const initialConversations: Conversation[] = [
+  {
+    id: 'new-chat',
+    title: 'New chat',
+    preview: 'Start a conversation with Ask COVID AI',
+    updatedAt: 'Now',
+    messages: [],
+  },
+  {
+    id: 'booster',
+    title: 'Autumn booster eligibility',
+    preview: 'Who should consider the updated booster?',
+    updatedAt: 'Today',
+    messages: [
+      { id: 'booster-user', role: 'user', text: 'Who should consider the updated booster this autumn?' },
+      { id: 'booster-ai', role: 'assistant', text: 'Eligibility varies by location. Older adults, people at higher clinical risk, and frontline health workers are commonly prioritised. Check your local public-health guidance for the current rules.' },
+    ],
+  },
+  {
+    id: 'long-covid',
+    title: 'Long COVID symptoms',
+    preview: 'Common symptoms and when to seek care',
+    updatedAt: 'Yesterday',
+    messages: [
+      { id: 'long-ai', role: 'assistant', text: 'Long COVID can affect people differently. Fatigue, breathlessness, concentration problems, and changes in smell are commonly reported.' },
+    ],
+  },
+];
+
+function makeGreeting(firstName: string): ChatMessage {
+  return {
+    id: `greeting-${Date.now()}`,
+    role: 'assistant',
+    text: `Hi ${firstName}! How can I help you with COVID-19 today?`,
+  };
+}
 
 export default function AskScreen() {
   const { topic } = useLocalSearchParams<{ topic?: string }>();
+  const { profile } = useProfilePreview();
+  const firstName = profile.name.trim().split(/\s+/)[0] || 'there';
+  const [conversations, setConversations] = useState<Conversation[]>(() => initialConversations.map((conversation) => (
+    conversation.id === 'new-chat'
+      ? { ...conversation, messages: [makeGreeting(firstName)] }
+      : conversation
+  )));
+  const [activeId, setActiveId] = useState('new-chat');
+  const [draft, setDraft] = useState(topic ? `Tell me about ${topic.toLowerCase()}` : '');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [renameId, setRenameId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const activeConversation = useMemo(
+    () => conversations.find((conversation) => conversation.id === activeId) ?? conversations[0],
+    [activeId, conversations],
+  );
+
+  function createNewChat() {
+    const id = `chat-${Date.now()}`;
+    const conversation: Conversation = {
+      id,
+      title: 'New chat',
+      preview: 'Start a conversation with Ask COVID AI',
+      updatedAt: 'Now',
+      messages: [makeGreeting(firstName)],
+    };
+    setConversations((current) => [conversation, ...current]);
+    setActiveId(id);
+    setDraft('');
+    setHistoryOpen(false);
+  }
+
+  function openConversation(id: string) {
+    setActiveId(id);
+    setDraft('');
+    setHistoryOpen(false);
+  }
+
+  function sendMessage(value = draft) {
+    const message = value.trim();
+    if (!message || !activeConversation) return;
+    const timestamp = Date.now();
+    const userMessage: ChatMessage = { id: `user-${timestamp}`, role: 'user', text: message };
+    const previewReply: ChatMessage = {
+      id: `assistant-${timestamp}`,
+      role: 'assistant',
+      text: 'Your question is ready for the COVID AI service. A sourced answer will appear here after the backend is connected.',
+    };
+    setConversations((current) => current.map((conversation) => {
+      if (conversation.id !== activeConversation.id) return conversation;
+      const title = conversation.title === 'New chat'
+        ? message.split(/\s+/).slice(0, 6).join(' ')
+        : conversation.title;
+      return {
+        ...conversation,
+        title,
+        preview: message,
+        updatedAt: 'Now',
+        messages: [...conversation.messages, userMessage, previewReply],
+      };
+    }));
+    setDraft('');
+  }
+
+  function beginRename(conversation: Conversation) {
+    setRenameId(conversation.id);
+    setRenameValue(conversation.title);
+    setHistoryOpen(false);
+  }
+
+  function saveRename() {
+    const title = renameValue.trim();
+    if (!renameId || !title) return;
+    setConversations((current) => current.map((conversation) => (
+      conversation.id === renameId ? { ...conversation, title } : conversation
+    )));
+    setRenameId(null);
+    setRenameValue('');
+    setHistoryOpen(true);
+  }
+
+  function requestDelete(id: string) {
+    setDeleteId(id);
+    setHistoryOpen(false);
+  }
+
+  function confirmDelete() {
+    if (!deleteId) return;
+    let remaining = conversations.filter((conversation) => conversation.id !== deleteId);
+    if (remaining.length === 0) {
+      remaining = [{
+        id: `chat-${Date.now()}`,
+        title: 'New chat',
+        preview: 'Start a conversation with Ask COVID AI',
+        updatedAt: 'Now',
+        messages: [makeGreeting(firstName)],
+      }];
+    }
+    setConversations(remaining);
+    if (activeId === deleteId) setActiveId(remaining[0].id);
+    setDeleteId(null);
+    setHistoryOpen(true);
+  }
+
   return (
     <Screen
-      activeTab="ask"
-      floatingFooter
+      scroll={false}
+      contentStyle={styles.screenContent}
       header={
         <View style={styles.header}>
-          <SparkleMark />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={() => router.canGoBack() ? router.back() : router.replace('/home')}
+            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
+            <AppIcon name="chevronLeft" size={29} />
+          </Pressable>
           <View style={styles.headerCopy}>
             <AppText weight="extraBold" style={styles.title}>Ask COVID AI</AppText>
-            <View style={styles.sourceRow}>
+            <View style={styles.statusRow}>
               <View style={styles.onlineDot} />
-              <AppText weight="medium" color={palette.muted} style={styles.source}>Answers cite trusted sources</AppText>
+              <AppText color={palette.muted} style={styles.status} numberOfLines={1}>
+                {activeConversation?.title ?? 'New chat'}
+              </AppText>
             </View>
           </View>
-          <Pressable style={({ pressed }) => [styles.newChat, pressed && styles.pressed]}>
-            <AppIcon name="plus" size={24} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open conversation history"
+            onPress={() => setHistoryOpen(true)}
+            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
+            <AppIcon name="menu" size={28} />
           </Pressable>
         </View>
       }
       footer={
-        <View style={styles.composerArea}>
-          <View style={styles.composer}>
-            <TextInput
-              accessibilityLabel="Message to Ask COVID AI"
-              placeholder={topic ? `Ask about ${topic.toLowerCase()}…` : 'Type a message'}
-              placeholderTextColor={palette.muted}
-              selectionColor={palette.blue}
-              underlineColorAndroid="transparent"
-              style={styles.messageInput}
-            />
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.composerArea}>
+          <View style={styles.composerRow}>
+            <View style={styles.composer}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Start a new chat"
+                onPress={createNewChat}
+                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+                <AppIcon name="plus" color={palette.blue} size={28} />
+              </Pressable>
+              <TextInput
+                accessibilityLabel="Message to Ask COVID AI"
+                placeholder="Type a message"
+                placeholderTextColor={palette.muted}
+                selectionColor={palette.blue}
+                underlineColorAndroid="transparent"
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={() => sendMessage()}
+                returnKeyType="send"
+                style={styles.messageInput}
+              />
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]}>
-              <GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} />
-              <AppIcon name="send" color={palette.surface} size={22} />
+              accessibilityState={{ disabled: !draft.trim() }}
+              disabled={!draft.trim()}
+              onPress={() => sendMessage()}
+              style={({ pressed }) => [styles.sendButton, !draft.trim() && styles.sendButtonDisabled, pressed && styles.pressed]}>
+              <AppIcon name="send" color={draft.trim() ? palette.surface : palette.muted} size={26} />
             </Pressable>
           </View>
           <View style={styles.disclaimer}>
-            <AppIcon name="info" color={palette.muted} size={15} />
-            <AppText color={palette.muted} style={styles.disclaimerText}>General information only, not medical advice.</AppText>
+            <AppIcon name="info" color={palette.muted} size={16} />
+            <AppText color={palette.muted} style={styles.disclaimerText}>
+              General information only, not medical advice. In an emergency, call your local emergency number.
+            </AppText>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       }>
-      <View style={styles.today}><AppText weight="semibold" color={palette.muted} style={styles.todayText}>Today</AppText></View>
+      <View pointerEvents="none" style={styles.blueGlow} />
+      <View pointerEvents="none" style={styles.tealGlow} />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.chatContent}>
+        <View style={styles.messages}>
+          {activeConversation?.messages.map((message) => message.role === 'assistant' ? (
+            <View key={message.id} style={styles.aiRow}>
+              <View style={styles.aiAvatar}>
+                <GradientBackground colors={['#2563EB', '#0F9A95']} radius={24} />
+                <AppIcon name="sparkle" color={palette.surface} size={24} />
+              </View>
+              <View style={styles.aiBubble}>
+                <AppText style={styles.message}>{message.text}</AppText>
+              </View>
+            </View>
+          ) : (
+            <View key={message.id} style={styles.userBubble}>
+              <AppText color={palette.surface} style={styles.message}>{message.text}</AppText>
+            </View>
+          ))}
+        </View>
 
-      <View style={styles.aiRow}>
-        <SparkleMark small />
-        <View style={styles.aiBubble}>
-          <AppText style={styles.message}>Hi Sarah, I&apos;m Ask COVID AI. I can explain news, vaccines and public-health guidance, with sources you can check.</AppText>
-        </View>
-      </View>
-
-      <AppText weight="semibold" color={palette.muted} style={styles.tryTitle}>Try asking</AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.edgeScroll} contentContainerStyle={styles.suggestions}>
-        <View style={styles.suggestion}>
-          <View style={[styles.suggestionIcon, { backgroundColor: palette.blueTint }]}><AppIcon name="syringe" color={palette.blue} /></View>
-          <AppText weight="bold" style={styles.suggestionText}>Who should get the autumn booster?</AppText>
-        </View>
-        <View style={styles.suggestion}>
-          <View style={[styles.suggestionIcon, { backgroundColor: palette.tealTint }]}><AppIcon name="heart" color={palette.tealText} /></View>
-          <AppText weight="bold" style={styles.suggestionText}>What are common long COVID symptoms?</AppText>
-        </View>
+        {activeConversation?.messages.length === 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.suggestionScroll}
+            contentContainerStyle={styles.suggestions}>
+            {suggestions.map((suggestion) => (
+              <Pressable
+                key={suggestion}
+                accessibilityRole="button"
+                onPress={() => sendMessage(suggestion)}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+                <AppIcon name="sparkle" color={palette.blue} size={21} />
+                <AppText weight="bold" style={styles.suggestionText}>{suggestion}</AppText>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
       </ScrollView>
 
-      <View style={styles.userWrap}>
-        <View style={styles.userBubble}>
-          <AppText color={palette.surface} style={styles.message}>Who should consider the updated booster this autumn?</AppText>
-        </View>
-        <AppText color={palette.muted} style={styles.time}>9:24 PM</AppText>
-      </View>
-
-      <View style={styles.aiRow}>
-        <SparkleMark small />
-        <View style={styles.aiBubble}>
-          <AppText style={styles.message}>Eligibility depends on where you live, but most programs prioritise:</AppText>
-          <View style={styles.answerList}>
-            <AppText style={styles.answerItem}>• Adults aged 60 and over</AppText>
-            <AppText style={styles.answerItem}>• People at higher clinical risk</AppText>
-            <AppText style={styles.answerItem}>• Frontline health and care workers</AppText>
+      <Modal visible={historyOpen} transparent animationType="fade" onRequestClose={() => setHistoryOpen(false)} statusBarTranslucent>
+        <View style={styles.modalRoot}>
+          <Pressable accessibilityLabel="Close conversation history" onPress={() => setHistoryOpen(false)} style={styles.scrim} />
+          <View style={styles.historyPanel}>
+            <View style={styles.historyHeader}>
+              <View>
+                <AppText weight="extraBold" style={styles.historyTitle}>Conversations</AppText>
+                <AppText color={palette.muted} style={styles.historyCount}>{conversations.length} chats</AppText>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setHistoryOpen(false)} style={styles.smallButton}>
+                <AppIcon name="close" size={23} />
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" onPress={createNewChat} style={({ pressed }) => [styles.newChatButton, pressed && styles.pressed]}>
+              <AppIcon name="plus" color="white" size={22} />
+              <AppText weight="bold" color="white" style={styles.newChatText}>New chat</AppText>
+            </Pressable>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.historyList}>
+              {conversations.map((conversation) => {
+                const selected = conversation.id === activeId;
+                return (
+                  <View key={conversation.id} style={[styles.historyItem, selected && styles.historyItemActive]}>
+                    <Pressable accessibilityRole="button" onPress={() => openConversation(conversation.id)} style={styles.historyMain}>
+                      <AppText weight="bold" style={styles.conversationTitle} numberOfLines={1}>{conversation.title}</AppText>
+                      <AppText color={palette.muted} style={styles.conversationPreview} numberOfLines={2}>{conversation.preview}</AppText>
+                      <AppText color={palette.muted} style={styles.conversationTime}>{conversation.updatedAt}</AppText>
+                    </Pressable>
+                    <View style={styles.historyActions}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${conversation.title}`} onPress={() => beginRename(conversation)} style={styles.actionButton}>
+                        <AppIcon name="edit" color={palette.blue} size={19} />
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${conversation.title}`} onPress={() => requestDelete(conversation.id)} style={styles.actionButton}>
+                        <AppIcon name="trash" color={palette.danger} size={19} />
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
           </View>
         </View>
-      </View>
+      </Modal>
+
+      <Modal visible={!!renameId} transparent animationType="fade" onRequestClose={() => setRenameId(null)}>
+        <View style={styles.dialogScrim}>
+          <View style={styles.dialog}>
+            <AppText weight="extraBold" style={styles.dialogTitle}>Rename conversation</AppText>
+            <TextInput
+              autoFocus
+              accessibilityLabel="Conversation name"
+              value={renameValue}
+              onChangeText={setRenameValue}
+              onSubmitEditing={saveRename}
+              returnKeyType="done"
+              maxLength={60}
+              selectionColor={palette.blue}
+              style={styles.renameInput}
+            />
+            <View style={styles.dialogActions}>
+              <Pressable onPress={() => { setRenameId(null); setHistoryOpen(true); }} style={styles.secondaryDialogButton}>
+                <AppText weight="bold">Cancel</AppText>
+              </Pressable>
+              <Pressable disabled={!renameValue.trim()} onPress={saveRename} style={[styles.primaryDialogButton, !renameValue.trim() && styles.disabledButton]}>
+                <AppText weight="bold" color="white">Save</AppText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={!!deleteId} transparent animationType="fade" onRequestClose={() => setDeleteId(null)}>
+        <View style={styles.dialogScrim}>
+          <View style={styles.dialog}>
+            <View style={styles.deleteIcon}><AppIcon name="trash" color={palette.danger} size={25} /></View>
+            <AppText weight="extraBold" style={styles.dialogTitle}>Delete conversation?</AppText>
+            <AppText color={palette.muted} style={styles.dialogBody}>This removes the conversation from this device and cannot be undone.</AppText>
+            <View style={styles.dialogActions}>
+              <Pressable onPress={() => { setDeleteId(null); setHistoryOpen(true); }} style={styles.secondaryDialogButton}>
+                <AppText weight="bold">Cancel</AppText>
+              </Pressable>
+              <Pressable onPress={confirmDelete} style={styles.deleteButton}>
+                <AppText weight="bold" color="white">Delete</AppText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderColor: palette.line },
-  headerCopy: { flex: 1 },
-  title: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
-  sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 3 },
-  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.teal },
-  source: { fontSize: 11, lineHeight: 15 },
-  newChat: { width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: '#D7E2F1', alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
-  today: { alignSelf: 'center', backgroundColor: '#E8EEF7', paddingHorizontal: 13, paddingVertical: 3, borderRadius: 12 },
-  todayText: { fontSize: 12 },
-  aiRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  aiBubble: { flex: 1, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 18, borderTopLeftRadius: 5, paddingHorizontal: 14, paddingVertical: 12, shadowColor: palette.navy, shadowOpacity: 0.05, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  message: { fontSize: 14, lineHeight: 21 },
-  tryTitle: { fontSize: 14 },
-  edgeScroll: { marginHorizontal: -20 },
+  screenContent: { flex: 1, paddingHorizontal: 0, paddingTop: 0, gap: 0, overflow: 'hidden' },
+  header: { minHeight: 82, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 14 },
+  headerButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E5EDF7', alignItems: 'center', justifyContent: 'center', shadowColor: palette.navy, shadowOpacity: 0.08, shadowRadius: 15, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  headerCopy: { flex: 1, alignItems: 'center', minWidth: 0, paddingHorizontal: 8 },
+  title: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  statusRow: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.teal },
+  status: { maxWidth: 170, fontSize: 14, lineHeight: 19 },
+  blueGlow: { position: 'absolute', width: 320, height: 320, borderRadius: 160, backgroundColor: '#DCE8FF80', left: -170, top: -130 },
+  tealGlow: { position: 'absolute', width: 300, height: 300, borderRadius: 150, backgroundColor: '#D5F7F180', right: -190, bottom: 10 },
+  chatContent: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 24, paddingBottom: 26 },
+  messages: { gap: 18 },
+  aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  aiAvatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0, shadowColor: palette.blue, shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 7 }, elevation: 4 },
+  aiBubble: { flex: 1, backgroundColor: palette.surface, borderRadius: 22, borderBottomLeftRadius: 7, paddingHorizontal: 18, paddingVertical: 16, shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
+  userBubble: { maxWidth: '84%', alignSelf: 'flex-end', borderRadius: 22, borderBottomRightRadius: 7, paddingHorizontal: 18, paddingVertical: 14, backgroundColor: palette.blue, shadowColor: palette.blue, shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  message: { fontSize: 16, lineHeight: 24 },
+  suggestionScroll: { marginHorizontal: -20, marginTop: 20, flexGrow: 0 },
   suggestions: { gap: 12, paddingHorizontal: 20 },
-  suggestion: { width: 188, minHeight: 115, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, padding: 14, gap: 12, shadowColor: palette.navy, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
-  suggestionIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  suggestionText: { fontSize: 14, lineHeight: 19 },
-  userWrap: { alignItems: 'flex-end' },
-  userBubble: { maxWidth: '84%', alignSelf: 'flex-end', borderRadius: 18, borderBottomRightRadius: 5, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: palette.blue, shadowColor: palette.blue, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-  time: { fontSize: 12, marginTop: 5 },
-  answerList: { gap: 5, marginTop: 10 },
-  answerItem: { fontSize: 14, lineHeight: 20 },
-  composerArea: { width: '100%', maxWidth: 408 },
-  composer: { height: 56, borderWidth: 1, borderColor: palette.line, borderRadius: 28, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', paddingRight: 5, shadowColor: palette.navy, shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  messageInput: { flex: 1, minWidth: 0, height: '100%', paddingLeft: 20, paddingRight: 12, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 14, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
-  sendButton: { width: 44, height: 44, borderRadius: 22, flexShrink: 0, backgroundColor: palette.blue, experimental_backgroundImage: 'linear-gradient(135deg, #2563EB, #0F9A95)', alignItems: 'center', justifyContent: 'center' },
-  disclaimer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8 },
-  disclaimerText: { fontSize: 10 },
-  pressed: { opacity: 0.72, transform: [{ scale: 0.96 }] },
+  suggestion: { minHeight: 48, borderRadius: 25, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E2EAF5', shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  suggestionText: { fontSize: 15, lineHeight: 20 },
+  composerArea: { width: '100%', maxWidth: 440 },
+  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  composer: { flex: 1, minHeight: 58, borderWidth: 1, borderColor: '#D9E3F0', borderRadius: 30, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', padding: 5, shadowColor: palette.navy, shadowOpacity: 0.11, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
+  addButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: palette.blueTint, alignItems: 'center', justifyContent: 'center' },
+  messageInput: { flex: 1, minWidth: 0, height: 50, paddingHorizontal: 14, paddingVertical: 0, fontFamily: fonts.regular, fontSize: 16, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false },
+  sendButton: { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', shadowColor: palette.blue, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  sendButtonDisabled: { backgroundColor: '#DFE7F2', shadowOpacity: 0, elevation: 0 },
+  disclaimer: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 7, marginTop: 10, paddingHorizontal: 8 },
+  disclaimerText: { flex: 1, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },
+  modalRoot: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#142D4E70' },
+  historyPanel: { width: '88%', maxWidth: 390, height: '100%', backgroundColor: palette.bg, paddingTop: Platform.OS === 'ios' ? 62 : 34, paddingHorizontal: 20, paddingBottom: 24, shadowColor: '#000', shadowOpacity: 0.24, shadowRadius: 24, shadowOffset: { width: -10, height: 0 }, elevation: 18 },
+  historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  historyTitle: { fontSize: 26, lineHeight: 32 },
+  historyCount: { fontSize: 13, marginTop: 3 },
+  smallButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  newChatButton: { minHeight: 54, borderRadius: 18, backgroundColor: palette.blue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 24 },
+  newChatText: { fontSize: 16 },
+  historyList: { gap: 12, paddingTop: 18, paddingBottom: 32 },
+  historyItem: { borderRadius: 20, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, padding: 14 },
+  historyItemActive: { borderColor: '#B9CFFF', backgroundColor: palette.blueTint },
+  historyMain: { paddingRight: 4 },
+  conversationTitle: { fontSize: 15, lineHeight: 20, paddingRight: 72 },
+  conversationPreview: { fontSize: 13, lineHeight: 18, marginTop: 5, paddingRight: 72 },
+  conversationTime: { fontSize: 11, marginTop: 8 },
+  historyActions: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', gap: 4 },
+  actionButton: { width: 34, height: 34, borderRadius: 12, backgroundColor: '#FFFFFFB8', alignItems: 'center', justifyContent: 'center' },
+  dialogScrim: { flex: 1, backgroundColor: '#142D4E70', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  dialog: { width: '100%', maxWidth: 360, borderRadius: 24, backgroundColor: palette.surface, padding: 22, gap: 18 },
+  dialogTitle: { fontSize: 21, lineHeight: 27 },
+  dialogBody: { fontSize: 14, lineHeight: 21 },
+  renameInput: { height: 54, borderRadius: 16, borderWidth: 1, borderColor: '#B9CFFF', backgroundColor: palette.bg, paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 16, color: palette.navy },
+  dialogActions: { flexDirection: 'row', gap: 10 },
+  secondaryDialogButton: { flex: 1, height: 50, borderRadius: 16, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  primaryDialogButton: { flex: 1, height: 50, borderRadius: 16, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  deleteButton: { flex: 1, height: 50, borderRadius: 16, backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center' },
+  disabledButton: { opacity: 0.45 },
+  deleteIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FDEAEA', alignItems: 'center', justifyContent: 'center' },
 });
