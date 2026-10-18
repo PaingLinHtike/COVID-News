@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -14,11 +16,13 @@ import {
 import { AppIcon, AppText, fonts, palette, Screen } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { useProfilePreview } from '@/context/profile-preview';
+import { clearChatSession, sendChatMessage, type ChatSource } from '@/services/chat-api';
 
 type ChatMessage = {
   id: string;
   role: 'assistant' | 'user';
   text: string;
+  sources?: ChatSource[];
 };
 
 type Conversation = {
@@ -87,11 +91,14 @@ export default function AskScreen() {
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [sendingConversationId, setSendingConversationId] = useState<string | null>(null);
 
   const activeConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === activeId) ?? conversations[0],
     [activeId, conversations],
   );
+  const hasPendingRequest = sendingConversationId !== null;
+  const isSending = sendingConversationId === activeConversation?.id;
 
   function createNewChat() {
     const id = `chat-${Date.now()}`;
@@ -114,18 +121,15 @@ export default function AskScreen() {
     setHistoryOpen(false);
   }
 
-  function sendMessage(value = draft) {
+  async function sendMessage(value = draft) {
     const message = value.trim();
-    if (!message || !activeConversation) return;
+    if (!message || !activeConversation || sendingConversationId) return;
+
+    const conversationId = activeConversation.id;
     const timestamp = Date.now();
     const userMessage: ChatMessage = { id: `user-${timestamp}`, role: 'user', text: message };
-    const previewReply: ChatMessage = {
-      id: `assistant-${timestamp}`,
-      role: 'assistant',
-      text: 'Your question is ready for the COVID AI service. A sourced answer will appear here after the backend is connected.',
-    };
     setConversations((current) => current.map((conversation) => {
-      if (conversation.id !== activeConversation.id) return conversation;
+      if (conversation.id !== conversationId) return conversation;
       const title = conversation.title === 'New chat'
         ? message.split(/\s+/).slice(0, 6).join(' ')
         : conversation.title;
@@ -134,10 +138,49 @@ export default function AskScreen() {
         title,
         preview: message,
         updatedAt: 'Now',
-        messages: [...conversation.messages, userMessage, previewReply],
+        messages: [...conversation.messages, userMessage],
       };
     }));
     setDraft('');
+    setSendingConversationId(conversationId);
+
+    try {
+      const response = await sendChatMessage(message, conversationId);
+      const assistantMessage: ChatMessage = {
+        id: `assistant-${Date.now()}`,
+        role: 'assistant',
+        text: response.answer,
+        sources: response.sources,
+      };
+      setConversations((current) => current.map((conversation) => (
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              preview: response.answer,
+              updatedAt: 'Now',
+              messages: [...conversation.messages, assistantMessage],
+            }
+          : conversation
+      )));
+    } catch (error) {
+      const text = error instanceof Error
+        ? error.message
+        : 'The AI service is unavailable. Please try again.';
+      setConversations((current) => current.map((conversation) => (
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              messages: [...conversation.messages, {
+                id: `assistant-error-${Date.now()}`,
+                role: 'assistant',
+                text,
+              }],
+            }
+          : conversation
+      )));
+    } finally {
+      setSendingConversationId(null);
+    }
   }
 
   function beginRename(conversation: Conversation) {
@@ -164,6 +207,7 @@ export default function AskScreen() {
 
   function confirmDelete() {
     if (!deleteId) return;
+    const sessionId = deleteId;
     let remaining = conversations.filter((conversation) => conversation.id !== deleteId);
     if (remaining.length === 0) {
       remaining = [{
@@ -178,6 +222,7 @@ export default function AskScreen() {
     if (activeId === deleteId) setActiveId(remaining[0].id);
     setDeleteId(null);
     setHistoryOpen(true);
+    void clearChatSession(sessionId).catch(() => undefined);
   }
 
   return (
@@ -199,7 +244,7 @@ export default function AskScreen() {
             <View style={styles.statusRow}>
               <View style={styles.onlineDot} />
               <AppText color={palette.muted} style={styles.status} numberOfLines={1}>
-                {activeConversation?.title ?? 'New chat'}
+                {isSending ? 'Thinking…' : activeConversation?.title ?? 'New chat'}
               </AppText>
             </View>
           </View>
@@ -224,19 +269,22 @@ export default function AskScreen() {
                 underlineColorAndroid="transparent"
                 value={draft}
                 onChangeText={setDraft}
-                onSubmitEditing={() => sendMessage()}
+                onSubmitEditing={() => { void sendMessage(); }}
                 returnKeyType="send"
+                editable={!hasPendingRequest}
                 style={styles.messageInput}
               />
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
-              accessibilityState={{ disabled: !draft.trim() }}
-              disabled={!draft.trim()}
-              onPress={() => sendMessage()}
-              style={({ pressed }) => [styles.sendButton, !draft.trim() && styles.sendButtonDisabled, pressed && styles.pressed]}>
-              <AppIcon name="send" color={draft.trim() ? palette.surface : palette.muted} size={22} />
+              accessibilityState={{ disabled: !draft.trim() || hasPendingRequest, busy: hasPendingRequest }}
+              disabled={!draft.trim() || hasPendingRequest}
+              onPress={() => { void sendMessage(); }}
+              style={({ pressed }) => [styles.sendButton, (!draft.trim() || hasPendingRequest) && styles.sendButtonDisabled, pressed && styles.pressed]}>
+              {hasPendingRequest
+                ? <ActivityIndicator color={palette.muted} size="small" />
+                : <AppIcon name="send" color={draft.trim() ? palette.surface : palette.muted} size={22} />}
             </Pressable>
           </View>
           <View style={styles.disclaimer}>
@@ -262,6 +310,23 @@ export default function AskScreen() {
               </View>
               <View style={styles.aiBubble}>
                 <AppText style={styles.message}>{message.text}</AppText>
+                {message.sources?.length ? (
+                  <View style={styles.sourceList}>
+                    <AppText weight="bold" color={palette.muted} style={styles.sourceHeading}>Sources</AppText>
+                    {message.sources.map((source, index) => (
+                      <Pressable
+                        key={`${source.title}-${index}`}
+                        accessibilityRole={source.url ? 'link' : 'text'}
+                        disabled={!source.url}
+                        onPress={() => { if (source.url) void Linking.openURL(source.url); }}
+                        style={({ pressed }) => [styles.sourceItem, pressed && styles.pressed]}>
+                        <AppText color={source.url ? palette.blueText : palette.muted} style={styles.sourceText} numberOfLines={2}>
+                          [{index + 1}] {source.title}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             </View>
           ) : (
@@ -281,7 +346,8 @@ export default function AskScreen() {
               <Pressable
                 key={suggestion}
                 accessibilityRole="button"
-                onPress={() => sendMessage(suggestion)}
+                disabled={!!sendingConversationId}
+                onPress={() => { void sendMessage(suggestion); }}
                 style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
                 <AppIcon name="sparkle" color={palette.blue} size={21} />
                 <AppText weight="bold" style={styles.suggestionText}>{suggestion}</AppText>
@@ -400,6 +466,10 @@ const styles = StyleSheet.create({
   aiBubble: { flex: 1, backgroundColor: palette.surface, borderRadius: 22, borderBottomLeftRadius: 7, paddingHorizontal: 18, paddingVertical: 16, shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
   userBubble: { maxWidth: '84%', alignSelf: 'flex-end', borderRadius: 22, borderBottomRightRadius: 7, paddingHorizontal: 18, paddingVertical: 14, backgroundColor: palette.blue, shadowColor: palette.blue, shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   message: { fontSize: 16, lineHeight: 24 },
+  sourceList: { gap: 6, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.line },
+  sourceHeading: { fontSize: 12, lineHeight: 16 },
+  sourceItem: { alignSelf: 'flex-start' },
+  sourceText: { fontSize: 12, lineHeight: 17 },
   suggestionScroll: { marginHorizontal: -20, marginTop: 20, flexGrow: 0 },
   suggestions: { gap: 12, paddingHorizontal: 20 },
   suggestion: { minHeight: 48, borderRadius: 25, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E2EAF5', shadowColor: palette.navy, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 },

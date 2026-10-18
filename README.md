@@ -1,38 +1,86 @@
-
 # RAG Chatbot
 
-A Retrieval-Augmented Generation (RAG)
-chatbot built using Python and React.
+A Retrieval-Augmented Generation (RAG) chatbot built with React Native,
+Laravel, FastAPI, ChromaDB, Sentence Transformers, and DeepSeek.
 
-## Technology Stack
+## Application flow
 
-- Frontend: React
-- Backend: FastAPI
-- Vector Database: ChromaDB
-- Embedding: Sentence Transformers
-- LLM: OpenAI, Gemini, DeepSeek
+```text
+React Native frontend -> Laravel REST API -> FastAPI -> RAG chatbot
+```
 
-## Features (Planned)
+- `frontend/` contains the Expo/React Native application.
+- `backend/` contains the Laravel REST API used by the frontend.
+- `src/api/` exposes the Python RAG pipeline as an internal FastAPI service.
+- `src/chat/`, `src/retrieval/`, and `src/generation/` contain the chatbot.
 
-- Document ingestion
-- Text chunking
-- Embedding generation
-- Vector similarity search
-- Hybrid retrieval
-- Reranking
-- LLM answer generation
-- Chat history
-- RAG evaluation
+## Local setup
 
-## Project Status
+### 1. Python RAG service
 
-Initial project setup.
-RAG pipeline implementation in progress.
+From the repository root:
 
-## Installation
+```bash
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+python -m uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+```
 
-1. Clone the repository.
-2. Create a Python virtual environment.
-3. Install packages from requirements.txt.
-4. Copy .env.example to .env.
-5. Configure API keys.
+Set `DEEPSEEK_API_KEY` in the root `.env` file. The Chroma collection configured
+in `config/embedding_config.yaml` must also exist before sending chat requests.
+
+### 2. Laravel API
+
+```bash
+cd backend
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+php artisan serve --host=127.0.0.1 --port=9000
+```
+
+Laravel uses this setting to reach FastAPI:
+
+```env
+RAG_SERVICE_URL=http://127.0.0.1:8000
+```
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm start
+```
+
+Set `EXPO_PUBLIC_API_URL` to the Laravel API URL. When testing on a physical
+phone, replace the example IP address with the laptop's LAN IP address.
+
+## API endpoints
+
+Laravel endpoints used by the frontend:
+
+```text
+GET    /api/health
+POST   /api/chat
+DELETE /api/chat/sessions/{sessionId}
+```
+
+FastAPI internal endpoints used by Laravel:
+
+```text
+GET    /api/health
+POST   /api/chat
+DELETE /api/chat/sessions/{sessionId}
+```
+
+## Tests
+
+```bash
+pytest tests/test_api.py
+cd backend && php artisan test --filter=ChatApiTest
+cd frontend && npm run lint
+```
