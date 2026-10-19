@@ -1,0 +1,31 @@
+<?php
+namespace App\Services\News;
+use App\Models\NewsSource;
+use App\Models\TelegramAdmin;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+class SourceManager
+{
+    public function save(array $input, TelegramAdmin $admin, ?NewsSource $source = null): NewsSource
+    {
+        $data = Validator::make($input, [
+            'name' => ['required', 'string', 'max:150'], 'slug' => ['required','alpha_dash','max:160',Rule::unique('news_sources')->ignore($source->id ?? null)],
+            'website_url' => ['required','string','max:2048'], 'feed_url' => ['nullable','string','max:2048'],
+            'feed_format' => ['required',Rule::in(['rss','atom','api'])],
+            'source_type' => ['required',Rule::in(['publisher','health_agency','research','dataset'])],
+            'is_active' => ['required','boolean'], 'license_notes' => ['nullable','string','max:5000'],
+        ])->validate();
+        $data['website_url'] = SafeFeedClient::canonical($data['website_url']);
+        $data['domain'] = parse_url($data['website_url'], PHP_URL_HOST);
+        if (!empty($data['feed_url'])) $data['feed_url'] = SafeFeedClient::canonical($data['feed_url']);
+        Validator::make($data, ['domain'=>[Rule::unique('news_sources')->ignore($source->id ?? null)], 'feed_url'=>[$data['is_active'] ? 'required' : 'nullable']])->validate();
+        return DB::transaction(function () use ($source, $data, $admin) {
+            $source = $source ? NewsSource::lockForUpdate()->findOrFail($source->id) : new NewsSource();
+            $source->fill($data); $changes = $source->getDirty(); $source->save();
+            DB::table('news_source_changes')->insert(['source_id'=>$source->id,'admin_id'=>$admin->id,'changes'=>json_encode($changes),'created_at'=>now()]);
+            return $source;
+        });
+    }
+}

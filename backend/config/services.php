@@ -27,6 +27,7 @@ return [
     'rag' => [
         'url' => env('RAG_SERVICE_URL', 'http://127.0.0.1:8000'),
         'timeout' => env('RAG_SERVICE_TIMEOUT', 120),
+        'ingest_token' => env('RAG_INGEST_TOKEN'),
     ],
 
 ];

@@ -3,6 +3,7 @@ import { Thumbnail, type ThumbVariant } from './news-artwork';
 import { GradientBackground } from './gradient-background';
 import { router, type Href } from 'expo-router';
 import { useChat } from '@/context/chat';
+import { Image } from 'expo-image';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { useState } from 'react';
 import {
@@ -240,6 +241,7 @@ export function SectionTitle({ title, action }: { title: string; action?: ReactN
 
 export function NewsCard({
   variant,
+  imageUrl,
   category,
   title,
   meta,
@@ -247,6 +249,7 @@ export function NewsCard({
   onPress,
 }: {
   variant: ThumbVariant;
+  imageUrl?: string | null;
   category: string;
   title: string;
   meta: string;
@@ -255,7 +258,7 @@ export function NewsCard({
 }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.newsCard, pressed && styles.pressed]}>
-      <Thumbnail variant={variant} style={styles.newsThumb} />
+      {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.newsThumb} contentFit="cover" /> : <Thumbnail variant={variant} style={styles.newsThumb} />}
       <View style={styles.newsCopy}>
         <AppText weight="bold" color={palette.tealText} style={styles.overline}>
           {category.toUpperCase()}

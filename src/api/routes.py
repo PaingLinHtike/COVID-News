@@ -1,7 +1,10 @@
 import logging
 import threading
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Header, Depends
+import os
+import secrets
+from uuid import UUID
 from starlette.concurrency import run_in_threadpool
 
 from src.api.schemas import (
@@ -11,7 +14,7 @@ from src.api.schemas import (
     MessageResponse,
     SourceResponse,
 )
-from src.chat.chatbot import Chatbot
+from src.api.schemas import ArticleIndexRequest
 
 
 logger = logging.getLogger(__name__)
@@ -28,6 +31,7 @@ def get_chatbot():
     if _chatbot is None:
         with _chatbot_lock:
             if _chatbot is None:
+                from src.chat.chatbot import Chatbot
                 _chatbot = Chatbot()
     return _chatbot
 
@@ -53,6 +57,7 @@ def serialize_sources(documents):
                 title=title,
                 url=url,
                 relevance_score=float(score) if score is not None else None,
+                article_id=metadata.get("article_id"),
             )
         )
 
@@ -121,3 +126,46 @@ async def clear_chat_session(session_id: str):
         ) from error
 
     return MessageResponse(message="Conversation history cleared.")
+
+
+def require_ingest_token(x_rag_token: str = Header(default="")):
+    expected = os.getenv("RAG_INGEST_TOKEN", "")
+    if not expected or not secrets.compare_digest(expected, x_rag_token):
+        raise HTTPException(status_code=403, detail="Invalid indexing credential.")
+
+
+_news_index = None
+
+
+def change_article(article_id, payload=None):
+    global _news_index
+    # Serialize collection/model writes with retrieval in this single-worker deployment.
+    with _request_lock:
+        if _news_index is None:
+            from src.ingestion.news_index import NewsIndex
+            _news_index = NewsIndex()
+        if payload is None:
+            _news_index.remove(str(article_id))
+        else:
+            _news_index.upsert(str(article_id), payload)
+
+
+@router.put("/articles/{article_id}", dependencies=[Depends(require_ingest_token)])
+async def index_article(article_id: UUID, request: ArticleIndexRequest):
+    try:
+        await run_in_threadpool(change_article, article_id, request.model_dump(mode="json"))
+    except Exception as error:
+        logger.exception("Article indexing failed")
+        raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
+    return {"status": "ok", "article_id": str(article_id)}
+
+
+@router.delete("/articles/{article_id}", dependencies=[Depends(require_ingest_token)])
+async def remove_article(article_id: UUID):
+    try:
+        await run_in_threadpool(change_article, article_id)
+    except Exception as error:
+        logger.exception("Article removal failed")
+        raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
+    return {"status": "ok", "article_id": str(article_id)}
+

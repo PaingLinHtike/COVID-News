@@ -16,10 +16,24 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/health', [ChatController::class, 'health']);
+Route::post('/telegram/webhook', \App\Http\Controllers\Api\TelegramWebhookController::class);
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 
 Route::middleware(['auth:sanctum', EnsureSessionFresh::class])->group(function () {
+    Route::get('/articles', [\App\Http\Controllers\Api\NewsController::class, 'index']);
+    Route::get('/articles/{id}', [\App\Http\Controllers\Api\NewsController::class, 'show']);
+    Route::get('/categories', [\App\Http\Controllers\Api\NewsController::class, 'categories']);
+    Route::get('/categories/{category}/articles', [\App\Http\Controllers\Api\NewsController::class, 'index']);
+    Route::prefix('admin/news')->middleware(\App\Http\Middleware\EnsureNewsAdmin::class)->group(function () {
+        Route::get('/sources', [\App\Http\Controllers\Api\NewsAdminController::class, 'sources']);
+        Route::post('/sources', [\App\Http\Controllers\Api\NewsAdminController::class, 'saveSource']);
+        Route::patch('/sources/{id}', [\App\Http\Controllers\Api\NewsAdminController::class, 'saveSource']);
+        Route::get('/pending', [\App\Http\Controllers\Api\NewsAdminController::class, 'pending']);
+        Route::post('/candidates/{id}/review', [\App\Http\Controllers\Api\NewsAdminController::class, 'review']);
+        Route::get('/stats', [\App\Http\Controllers\Api\NewsAdminController::class, 'stats']);
+        Route::patch('/articles/{id}', [\App\Http\Controllers\Api\NewsAdminController::class, 'editArticle']);
+    });
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'profile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);

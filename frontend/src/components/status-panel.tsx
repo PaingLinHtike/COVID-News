@@ -14,5 +14,5 @@ export function StatusPanel({ title, message, action, onAction }: { title: strin
 export function OfflineBanner() {
   const network = useNetworkState();
   if (network.isConnected !== false && network.isInternetReachable !== false) return null;
-  return <AppText accessibilityRole="alert" style={{ padding: 12, backgroundColor: palette.amberTint }}>You may be offline. Saved sample content is available; account and AI requests need a connection.</AppText>;
+  return <AppText accessibilityRole="alert" style={{ padding: 12, backgroundColor: palette.amberTint }}>You may be offline. Loading news, saved articles, account details, and AI replies needs a connection. Reconnect and retry.</AppText>;
 }

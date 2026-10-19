@@ -65,6 +65,8 @@ Laravel already has these migrated tables:
 
 # Phase 1: Live news and editorial approval
 
+Implementation setup and commands: [`backend/NEWS.md`](../backend/NEWS.md). The first implementation includes the read-only news APIs needed by the frontend and the initial approved-article indexing path. Deployment and PostgreSQL verification are required before calling this phase operational. Candidate revisions use `(url_hash, content_hash)` uniqueness and one final review per candidate; older pending revisions become `superseded`. Supporting `jobs`, `telegram_updates`, and `news_source_changes` tables provide durable work, webhook deduplication, and source-change auditing. Sources default to disabled, and unknown publication dates remain null. These implementation choices supersede conflicting illustrative schema details below.
+
 Laravel handles scheduling, importing, approval, publication, and source management; no n8n workflow is required. The Telegram bot is an admin interface, while PostgreSQL holds the authoritative state. A newly fetched item is saved as a **candidate** first. Only an authorized admin's approval creates or publishes a public article and queues its RAG indexing. Rejected candidates remain recorded for audit and are never returned by the public news API.
 
 ### Phase 1 flow

@@ -1,26 +1,29 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { useState } from 'react';
+import { ActivityIndicator, Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon, AppText, commonStyles, palette, Screen, Thumbnail } from '@/components/covid-ui';
-import { categories } from '@/constants/categories';
 import { GradientBackground } from '@/components/gradient-background';
-import { resolveArticle, type Article } from '@/constants/articles';
+import { articleDate, fetchArticle, type NewsArticle } from '@/services/news-api';
+import { useNewsResource } from '@/hooks/use-news';
 import { StatusPanel } from '@/components/status-panel';
 import { usePreferences } from '@/context/preferences';
 import { FormButton } from '@/components/account-form';
 
 export default function ArticleScreen() {
   const params = useLocalSearchParams<{ id?: string; category?: string; title?: string }>();
-  const article = resolveArticle(params.id, params.category, params.title);
-  if (!article) return <Screen><StatusPanel title="Article not found" message="This sample article is no longer available." action="Explore articles" onAction={() => router.replace('/explore')} /></Screen>;
-  return <ArticleContent article={article} />;
+  const id = params.id ?? '';
+  const { data, error, loading, refresh } = useNewsResource(useCallback((signal: AbortSignal) => fetchArticle(id, signal), [id]));
+  if (loading) return <Screen><ActivityIndicator accessibilityLabel="Loading article" color={palette.blue} /></Screen>;
+  if (!data) return <Screen><StatusPanel title="Article unavailable" message={error ?? 'This article is no longer available.'} action="Retry" onAction={refresh} /></Screen>;
+  return <ArticleContent article={data} />;
 }
 
-function ArticleContent({ article }: { article: Article }) {
-  const category = categories[article.slug];
+function ArticleContent({ article }: { article: NewsArticle }) {
+  const category = article.categories.find((item) => item.primary)?.name ?? article.categories[0]?.name ?? 'News';
   const { preferences, update } = usePreferences();
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,18 +44,17 @@ function ArticleContent({ article }: { article: Article }) {
   }
   async function share() {
     setError(null);
-    const url = Linking.createURL('/article', { queryParams: { id: article.id } });
+    const url = article.canonical_url;
     try {
       if (Platform.OS === 'web') {
         if (!navigator.share) { setError('Sharing is unavailable in this browser. Copy the article address from your browser.'); return; }
-        await navigator.share({ title: article.title, text: 'Sample article from COVID-19 News', url });
-      } else await Share.share({ message: `${article.title} (sample article)\n${url}` });
+        await navigator.share({ title: article.title, url });
+      } else await Share.share({ message: `${article.title}\n${url}` });
       setMenu(false);
     } catch (error) {
       if (!(error instanceof Error && error.name === 'AbortError')) setError('Unable to open sharing. Please try again.');
     }
   }
-  const isVaccine = category === categories.vaccines;
   const insets = useSafeAreaInsets();
   return (
     <Screen
@@ -62,7 +64,7 @@ function ArticleContent({ article }: { article: Article }) {
         <View style={styles.footerRow}>
           <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove bookmark' : 'Save article'} accessibilityState={{ selected: saved, disabled: busy }} disabled={busy} onPress={() => { void bookmark(); }} style={styles.footerSquare}><AppIcon name="bookmark" filled={saved} color={saved ? palette.blue : palette.navy} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => { void share(); }} style={styles.footerSquare}><AppIcon name="share" /></Pressable>
-          <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: category.title } })} style={styles.askButton}>
+          <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: article.title } })} style={styles.askButton}>
             <GradientBackground colors={['#2563EB', '#0F9A95']} radius={17} />
             <AppIcon name="sparkle" color={palette.surface} size={21} />
             <AppText weight="bold" color={palette.surface} style={styles.askText}>Ask COVID AI</AppText>
@@ -70,7 +72,7 @@ function ArticleContent({ article }: { article: Article }) {
         </View>
       }>
       <View style={styles.hero}>
-        <Thumbnail variant={category.artwork} style={styles.heroImage} />
+        {article.image_url ? <Image source={{ uri: article.image_url }} style={styles.heroImage} contentFit="cover" /> : <Thumbnail variant="chart" style={styles.heroImage} />}
         <Pressable accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/home')} style={[styles.heroButton, { left: 16, top: Math.max(54, insets.top + 10) }]}>
           <AppIcon name="chevronLeft" size={27} />
         </Pressable>
@@ -80,12 +82,11 @@ function ArticleContent({ article }: { article: Article }) {
       </View>
 
       <View style={styles.articleBody}>
-        <AppText color={palette.muted}>Sample article — not live news or medical guidance.</AppText>
         {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
         <View style={styles.metaRow}>
-          <View style={styles.categoryPill}><AppText weight="bold" color={palette.blueText} style={styles.category}>{category.title.toUpperCase()}</AppText></View>
+          <View style={styles.categoryPill}><AppText weight="bold" color={palette.blueText} style={styles.category}>{category.toUpperCase()}</AppText></View>
           <AppIcon name="clock" size={18} color={palette.muted} />
-          <AppText weight="medium" color={palette.muted} style={styles.readTime}>{category.minutes} min read</AppText>
+          <AppText weight="medium" color={palette.muted} style={styles.readTime}>{articleDate(article)}</AppText>
         </View>
 
         <AppText weight="extraBold" style={styles.headline}>
@@ -93,28 +94,18 @@ function ArticleContent({ article }: { article: Article }) {
         </AppText>
 
         <View style={styles.authorCard}>
-          <View style={styles.avatar}><GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} /><AppText weight="bold" color={palette.surface} style={styles.avatarText}>{isVaccine ? 'PN' : 'CN'}</AppText></View>
+          <View style={styles.avatar}><GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} /><AppIcon name="globe" color={palette.surface} /></View>
           <View style={styles.authorCopy}>
-            <AppText weight="bold" style={styles.authorName}>{isVaccine ? 'By Dr. Priya Nair' : 'COVID-19 News team'}</AppText>
-            <AppText color={palette.muted} style={styles.authorMeta}>{category.source} · {category.date}</AppText>
+            <AppText weight="bold" style={styles.authorName}>{article.author ?? article.source.name}</AppText>
+            <AppText color={palette.muted} style={styles.authorMeta}>{article.source.name}</AppText>
           </View>
         </View>
 
         <AppText style={styles.bodyText}>
-          {isVaccine ? 'Updated COVID-19 boosters are now available at clinics and pharmacies, with officials urging eligible adults to book ahead of the winter respiratory season.' : category.description + '. This article preview is part of the frontend design demonstration.'}
+          {article.content || article.summary || 'Read the full article at the source.'}
         </AppText>
 
-        <View style={styles.takeaways}>
-          <AppText weight="bold" color={palette.tealText} style={styles.takeawayTitle}>KEY TAKEAWAYS</AppText>
-          <View style={styles.takeawayRow}>
-            <AppText color={palette.tealText} style={styles.check}>✓</AppText>
-            <AppText style={styles.takeawayText}>{isVaccine ? 'Boosters are matched to the variants now circulating.' : `Explore the latest ${category.title.toLowerCase()} coverage and related stories.`}</AppText>
-          </View>
-          <View style={styles.takeawayRow}>
-            <AppText color={palette.tealText} style={styles.check}>✓</AppText>
-            <AppText style={styles.takeawayText}>{isVaccine ? 'Older adults and higher-risk groups remain the priority.' : 'Use Ask COVID AI to explore this topic in plain language.'}</AppText>
-          </View>
-        </View>
+        <FormButton title="Read original article" secondary onPress={() => { void Linking.openURL(article.canonical_url).catch(() => setError('Unable to open the source website. Please retry.')); }} />
       </View>
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
         <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#142D4E66' }}>
@@ -139,7 +130,7 @@ const styles = StyleSheet.create({
   heroButton: { position: 'absolute', top: 24, width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' },
   moreButton: { right: 16 },
   articleBody: { marginTop: -16, borderTopLeftRadius: 30, borderTopRightRadius: 30, backgroundColor: palette.bg, paddingHorizontal: 20, paddingTop: 26, gap: 22 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   categoryPill: { backgroundColor: palette.blueTint, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 18, marginRight: 3 },
   category: { fontSize: 12, letterSpacing: 0.4 },
   readTime: { fontSize: 14 },
@@ -148,7 +139,7 @@ const styles = StyleSheet.create({
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.blue, experimental_backgroundImage: 'linear-gradient(145deg, #2563EB, #0F9A95)', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 16 },
   authorCopy: { flex: 1 },
-  authorName: { fontSize: 15, lineHeight: 20, paddingRight: 70 },
+  authorName: { fontSize: 15, lineHeight: 20 },
   authorMeta: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   verified: { position: 'absolute', right: 14, top: 22, flexDirection: 'row', alignItems: 'center', gap: 4 },
   verifiedText: { fontSize: 12 },

@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Modal, View } from 'react-native';
-import { AppText, commonStyles, NewsCard, palette, Screen } from '@/components/covid-ui';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Modal, View } from 'react-native';
+import { AppText, commonStyles, palette, Screen } from '@/components/covid-ui';
 import { FormButton, FormSelect } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
-import { articles } from '@/constants/articles';
+import { fetchSavedArticles } from '@/services/news-api';
+import { useNewsResource } from '@/hooks/use-news';
+import { ArticleCard } from '@/components/news-feed';
 import { usePreferences } from '@/context/preferences';
 
 export default function SavedScreen() {
@@ -13,8 +15,9 @@ export default function SavedScreen() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const saved = articles.filter((article) => preferences.saved[article.id]);
-  saved.sort((a, b) => sort === 'Topic' ? a.category.localeCompare(b.category) : sort === 'Date published' ? b.publishedAt - a.publishedAt : preferences.saved[b.id] - preferences.saved[a.id]);
+  const ids = Object.keys(preferences.saved).sort().join(',');
+  const news = useNewsResource(useCallback((signal: AbortSignal) => fetchSavedArticles(ids ? ids.split(',') : [], signal), [ids]));
+  const saved = [...(news.data ?? [])].sort((a, b) => sort === 'Topic' ? (a.categories[0]?.name ?? '').localeCompare(b.categories[0]?.name ?? '') : sort === 'Date published' ? Date.parse(b.published_at ?? b.approved_at) - Date.parse(a.published_at ?? a.approved_at) : preferences.saved[b.id] - preferences.saved[a.id]);
 
   async function remove(id?: string) {
     if (busy) return;
@@ -34,14 +37,17 @@ export default function SavedScreen() {
     <AppText weight="extraBold" style={commonStyles.pageTitle}>Saved</AppText>
     <AppText>{saved.length} articles saved on this device</AppText>
     {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
+    {news.loading ? <ActivityIndicator accessibilityLabel="Loading saved news" color={palette.blue} /> : null}
+    {news.error ? <StatusPanel title="Could not load saved articles" message={news.error} action="Retry" onAction={news.refresh} /> : null}
+    {ids ? <FormButton title="Clear all" secondary disabled={busy} onPress={() => setConfirm(true)} /> : null}
+    {!news.loading && !news.error && Object.keys(preferences.saved).length > saved.length ? <AppText color={palette.muted}>Some bookmarks are no longer available. Older sample bookmarks cannot be opened as live articles.</AppText> : null}
     {saved.length ? <>
-      <FormButton title="Clear all" secondary disabled={busy} onPress={() => setConfirm(true)} />
       <FormSelect label="Sort" icon="sort" value={sort} options={['Recently saved', 'Date published', 'Topic']} onChange={setSort} />
       {saved.map((article) => <View key={article.id} style={{ gap: 8 }}>
-        <NewsCard {...article} meta={`${article.source} · ${article.date} · Sample`} saved={new Date(preferences.saved[article.id]).toLocaleDateString()} onPress={() => router.push({ pathname: '/article', params: { id: article.id } })} />
+        <ArticleCard article={article} saved={new Date(preferences.saved[article.id]).toLocaleDateString()} />
         <FormButton title="Remove bookmark" secondary disabled={busy} onPress={() => { void remove(article.id); }} />
       </View>)}
-    </> : <StatusPanel title="No saved articles yet" message="Open a sample article and tap its bookmark button to save it here." action="Explore articles" onAction={() => router.push('/explore')} />}
+    </> : !news.loading && !news.error ? <StatusPanel title="No saved articles available" message="Open an article and tap its bookmark button to save it here." action="Explore articles" onAction={() => router.push('/explore')} /> : null}
     <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => { if (!busy) setConfirm(false); }}>
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#142D4E66' }}>
         <View style={{ padding: 24, gap: 16, backgroundColor: 'white', borderRadius: 20 }}>
