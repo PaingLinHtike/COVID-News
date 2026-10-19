@@ -36,6 +36,14 @@ class NewsApiTest extends TestCase
     {
         return ['update_id'=>$update,'callback_query'=>['id'=>'cb'.$update,'from'=>['id'=>$sender],'message'=>['chat'=>['id'=>123]],'data'=>$decision.':'.$c->id]];
     }
+    private function botMessage(int $update, string $text): array
+    {
+        return ['update_id'=>$update,'message'=>['from'=>['id'=>123],'chat'=>['id'=>123],'text'=>$text]];
+    }
+    private function botChoice(int $update, string $data): array
+    {
+        return ['update_id'=>$update,'callback_query'=>['id'=>'choice'.$update,'from'=>['id'=>123],'message'=>['chat'=>['id'=>123]],'data'=>$data]];
+    }
     public function test_guest_and_non_admin_access_is_blocked(): void
     {
         $this->getJson('/api/articles')->assertUnauthorized();
@@ -164,6 +172,33 @@ class NewsApiTest extends TestCase
         $this->patchJson('/api/admin/news/sources/'.$this->source->id,['feed_url'=>'http://localhost/private','is_active'=>true])->assertStatus(422);
         $this->assertFalse($this->source->fresh()->is_active);
         $this->assertDatabaseCount('news_source_changes',1);
+    }
+    public function test_telegram_addsource_is_a_guided_setup(): void
+    {
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token',str_repeat('s',40));
+        $this->postJson('/api/telegram/webhook',$this->botMessage(20,'/addsource'))->assertOk();
+        $this->assertEquals('name',$this->admin->fresh()->source_setup_step);
+
+        $this->postJson('/api/telegram/webhook',$this->botMessage(21,'Example Health Agency'))->assertOk();
+        $this->assertEquals('website_url',$this->admin->fresh()->source_setup_step);
+        $this->postJson('/api/telegram/webhook',$this->botMessage(22,'https://health.example.org'))->assertOk();
+        $this->assertEquals('feed_url',$this->admin->fresh()->source_setup_step);
+        $this->postJson('/api/telegram/webhook',$this->botMessage(23,'https://health.example.org/news.xml'))->assertOk();
+        $this->assertEquals('feed_format',$this->admin->fresh()->source_setup_step);
+
+        $this->postJson('/api/telegram/webhook',$this->botChoice(24,'source_setup:feed_format:rss'))->assertOk();
+        $this->assertEquals('source_type',$this->admin->fresh()->source_setup_step);
+        $this->postJson('/api/telegram/webhook',$this->botChoice(25,'source_setup:source_type:health_agency'))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->botChoice(26,'source_setup:fetch_full_content:yes'))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->botChoice(27,'source_setup:is_active:yes'))->assertOk();
+
+        $source=NewsSource::where('slug','example-health-agency')->firstOrFail();
+        $this->assertEquals('rss',$source->feed_format);
+        $this->assertEquals('health_agency',$source->source_type);
+        $this->assertTrue($source->fetch_full_content);
+        $this->assertTrue($source->is_active);
+        $this->assertNull($this->admin->fresh()->source_setup_step);
+        $this->assertDatabaseHas('news_source_changes',['source_id'=>$source->id,'admin_id'=>$this->admin->id]);
     }
     public function test_queue_failure_rolls_back_publication_and_review(): void
     {

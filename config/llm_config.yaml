@@ -43,7 +43,13 @@ answer_prompt: |
 
   Give a clear and concise answer based only on the retrieved context.
   Cite supporting context using its number, such as [1] or [2].
-  Explicitly say when an important statement comes from historical material.
+  Start with the answer itself. Never begin with metadata wording such as
+  "According to historical reviewed knowledge" and do not put a source name
+  or publication date in the opening sentence. Do not expose internal labels
+  such as CURRENT APPROVED NEWS or HISTORICAL REVIEWED KNOWLEDGE. When the
+  answer relies on historical material, add one short caution at the end that
+  it may not reflect current guidance. Mention publication dates only when the
+  user asks about dates, history, or changes over time.
 
 rewrite_prompt: |
   Rewrite the follow-up question as a self-contained search query using

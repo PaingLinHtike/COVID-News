@@ -110,14 +110,19 @@ Laravel verifies the secret header, active Telegram sender, configured chat, and
 
 No live feeds are enabled automatically. Supply a verified HTTPS RSS/Atom feed or a JSON endpoint matching the adapter below. Check source permissions and attribution. Redirects, private/reserved IP destinations, custom ports, and embedded URL credentials are rejected. Use the final feed URL after any redirects. HTML-only websites and provider-specific/authenticated APIs need their own adapter.
 
-Example Telegram command with a deliberately fictional URL (replace it before enabling):
+Add a source without writing JSON:
 
-```text
-/addsource {"name":"Example Publisher","slug":"example-publisher","website_url":"https://example.net/","feed_url":"https://example.net/feed.xml","feed_format":"rss","source_type":"publisher","is_active":false,"fetch_full_content":false,"license_notes":"Verify permitted usage before enabling"}
-/sources
-/editsource 1 {"feed_url":"https://YOUR_PUBLISHER/REAL_FEED"}
-/enablesource 1
-```
+1. Send `/addsource` to the Telegram bot.
+2. Enter the source name.
+3. Enter its main HTTPS website address.
+4. Enter its RSS, Atom, or API feed address.
+5. Use the buttons to choose the feed type and source type.
+6. Choose whether Laravel should collect full article text.
+7. Choose whether to enable the source immediately.
+
+The bot creates the slug automatically and shows a confirmation. Send `/cancel`
+at any time to stop without creating a source. Use `/sources` afterward to see
+the new source and its ID.
 
 Use the actual returned source ID. The importer accepts `rss`, `atom`, or `api`. The `api` format is a JSON object:
 
@@ -151,7 +156,7 @@ php artisan news:fetch
 | --- | --- |
 | `/help` | Lists available commands |
 | `/sources 1` | Lists 10 configured sources per page |
-| `/addsource {JSON}` | Creates a source |
+| `/addsource` | Starts a guided, one-question-at-a-time source setup |
 | `/editsource ID {JSON}` | Updates source fields |
 | `/enablesource ID` / `/disablesource ID` | Controls future imports; existing approved articles remain available |
 | `/pending 1` | Delivers or refreshes 5 pending previews per page |

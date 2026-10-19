@@ -1,4 +1,7 @@
 from types import SimpleNamespace
+from pathlib import Path
+
+import yaml
 
 from src.generation.prompt_builder import format_context
 
@@ -16,3 +19,12 @@ def test_context_distinguishes_current_news_from_historical_knowledge():
     assert "CURRENT APPROVED NEWS" in context
     assert "HISTORICAL REVIEWED KNOWLEDGE" in context
     assert "Published: 2026-10-19T00:00:00Z" in context
+
+
+def test_answer_prompt_uses_direct_language_for_historical_results():
+    config_path = Path(__file__).resolve().parents[1] / "config" / "llm_config.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    prompt = config["answer_prompt"]
+    assert "Start with the answer itself" in prompt
+    assert "Never begin with metadata wording" in prompt
+    assert "short caution at the end" in prompt

@@ -30,7 +30,9 @@ class NewsTask implements ShouldQueue
     public function handle(TelegramClient $telegram): void
     {
         if ($this->action === 'message') {
-            $telegram->call('sendMessage',['chat_id'=>$this->target,'text'=>mb_substr($this->payload['text'],0,3500)]);
+            $data=['chat_id'=>$this->target,'text'=>mb_substr($this->payload['text'],0,3500)];
+            if (!empty($this->payload['reply_markup'])) $data['reply_markup']=$this->payload['reply_markup'];
+            $telegram->call('sendMessage',$data);
             return;
         }
         if ($this->action === 'callback') {
