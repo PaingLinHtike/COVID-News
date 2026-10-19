@@ -1,19 +1,11 @@
 import argparse
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 
-import chromadb
 import yaml
-from chromadb.errors import NotFoundError
-from langchain_core.documents import Document
-from sentence_transformers import SentenceTransformer
 
-from src.embedding.embedder import (
-    PROJECT_ROOT,
-    load_embedding_config,
-    resolve_device,
-)
-
-
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RETRIEVER_CONFIG_PATH = PROJECT_ROOT / "config" / "retriever_config.yaml"
 
 
@@ -55,6 +47,11 @@ def load_retriever_config():
 
 class VectorRetriever:
     def __init__(self):
+        import chromadb
+        from chromadb.errors import NotFoundError
+        from sentence_transformers import SentenceTransformer
+        from src.embedding.embedder import load_embedding_config, resolve_device
+
         self.retriever_config = load_retriever_config()
         self.embedding_config = load_embedding_config()
 
@@ -88,6 +85,8 @@ class VectorRetriever:
         self.model = SentenceTransformer(model_name, device=device)
 
     def retrieve(self, query, metadata_filter=None):
+        from langchain_core.documents import Document
+
         query = query.strip()
         if not query:
             raise ValueError("query must not be empty")
@@ -100,10 +99,23 @@ class VectorRetriever:
             convert_to_numpy=True,
         )
 
-        where = (
+        configured_filter = (
             metadata_filter
             if metadata_filter is not None
             else self.retriever_config["metadata_filter"]
+        )
+        eligibility_filter = {"review_status": "approved"}
+        if self._is_time_sensitive(query):
+            eligibility_filter = {
+                "$and": [
+                    eligibility_filter,
+                    {"record_type": "article"},
+                ]
+            }
+        where = (
+            {"$and": [eligibility_filter, configured_filter]}
+            if configured_filter
+            else eligibility_filter
         )
         query_arguments = {
             "query_embeddings": [query_embedding.tolist()],
@@ -132,22 +144,63 @@ class VectorRetriever:
             relevance_score = 1.0 - distance
             if relevance_score < threshold:
                 continue
+            metadata = metadata or {}
+            if metadata.get("record_type") not in {"article", "knowledge_entry"}:
+                continue
+            if self._is_expired(metadata.get("valid_until")):
+                continue
+
+            ranking_score = relevance_score
+            if metadata.get("record_type") == "article":
+                ranking_score += self._freshness_boost(metadata.get("published_at"))
 
             documents.append(
                 Document(
                     page_content=content,
                     metadata={
-                        **(metadata or {}),
+                        **metadata,
                         "document_id": document_id,
                         "distance": distance,
                         "relevance_score": relevance_score,
+                        "ranking_score": ranking_score,
                     },
                 )
             )
-            if len(documents) == self.retriever_config["k"]:
-                break
+        documents.sort(key=lambda document: document.metadata["ranking_score"], reverse=True)
+        return documents[:self.retriever_config["k"]]
 
-        return documents
+    @staticmethod
+    def _is_time_sensitive(query):
+        return bool(re.search(
+            r"\b(latest|current|currently|today|recent|recently|new|newest|update|updated|now|this week|this month|202[4-9])\b",
+            query,
+            flags=re.IGNORECASE,
+        ))
+
+    @staticmethod
+    def _freshness_boost(value):
+        if not value:
+            return 0.0
+        try:
+            published = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            age_days = max(0.0, (datetime.now(timezone.utc) - published).total_seconds() / 86400)
+            return max(0.0, 0.12 * (1.0 - min(age_days, 730) / 730))
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
+    def _is_expired(value):
+        if not value:
+            return False
+        try:
+            expires = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            return expires <= datetime.now(timezone.utc)
+        except (TypeError, ValueError):
+            return True
 
 
 def retrieve_documents(query, metadata_filter=None):

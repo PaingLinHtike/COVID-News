@@ -27,6 +27,9 @@ system_prompt: |
   You are a helpful question-answering assistant. Answer using only the
   supplied context. If the context does not contain enough information,
   say that you do not have enough information. Do not invent facts.
+  Treat CURRENT APPROVED NEWS as current reporting. Treat HISTORICAL
+  REVIEWED KNOWLEDGE as historical background and never describe it as
+  current guidance. If both appear, clearly distinguish their dates and roles.
 
 answer_prompt: |
   Conversation history:
@@ -40,6 +43,7 @@ answer_prompt: |
 
   Give a clear and concise answer based only on the retrieved context.
   Cite supporting context using its number, such as [1] or [2].
+  Explicitly say when an important statement comes from historical material.
 
 rewrite_prompt: |
   Rewrite the follow-up question as a self-contained search query using

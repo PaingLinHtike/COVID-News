@@ -15,6 +15,7 @@ from src.api.schemas import (
     SourceResponse,
 )
 from src.api.schemas import ArticleIndexRequest
+from src.api.schemas import KnowledgeIndexRequest
 
 
 logger = logging.getLogger(__name__)
@@ -57,10 +58,15 @@ def serialize_sources(documents):
         score = metadata.get("relevance_score")
         sources.append(
             SourceResponse(
-                title=title,
+                title=str(metadata.get("title") or title),
                 url=url,
                 relevance_score=float(score) if score is not None else None,
                 article_id=metadata.get("article_id"),
+                knowledge_entry_id=metadata.get("knowledge_entry_id"),
+                record_type=metadata.get("record_type"),
+                record_id=metadata.get("record_id"),
+                published_at=metadata.get("published_at") or None,
+                historical=bool(metadata.get("historical", False)),
             )
         )
 
@@ -141,23 +147,36 @@ def require_ingest_token(x_rag_token: str = Header(default="")):
 _news_index = None
 
 
-def change_article(article_id, payload=None):
+def change_record(record_type, record_id, payload=None):
     global _news_index
     # Serialize collection/model writes with retrieval in this single-worker deployment.
     with _request_lock:
         if _news_index is None:
             from src.ingestion.news_index import NewsIndex
             _news_index = NewsIndex()
-        if payload is None:
-            _news_index.remove(str(article_id))
+        if record_type == "article" and payload is None:
+            _news_index.remove(str(record_id))
+        elif record_type == "article":
+            _news_index.upsert(str(record_id), payload)
+        elif payload is None:
+            _news_index.remove_knowledge(str(record_id))
         else:
-            _news_index.upsert(str(article_id), payload)
+            _news_index.upsert_knowledge(str(record_id), payload)
+
+
+def list_index_records():
+    global _news_index
+    with _request_lock:
+        if _news_index is None:
+            from src.ingestion.news_index import NewsIndex
+            _news_index = NewsIndex()
+        return _news_index.records()
 
 
 @router.put("/articles/{article_id}", dependencies=[Depends(require_ingest_token)])
 async def index_article(article_id: UUID, request: ArticleIndexRequest):
     try:
-        await run_in_threadpool(change_article, article_id, request.model_dump(mode="json"))
+        await run_in_threadpool(change_record, "article", article_id, request.model_dump(mode="json"))
     except Exception as error:
         logger.exception("Article indexing failed")
         raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
@@ -167,9 +186,39 @@ async def index_article(article_id: UUID, request: ArticleIndexRequest):
 @router.delete("/articles/{article_id}", dependencies=[Depends(require_ingest_token)])
 async def remove_article(article_id: UUID):
     try:
-        await run_in_threadpool(change_article, article_id)
+        await run_in_threadpool(change_record, "article", article_id)
     except Exception as error:
         logger.exception("Article removal failed")
         raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
     return {"status": "ok", "article_id": str(article_id)}
+
+
+@router.put("/knowledge/{entry_id}", dependencies=[Depends(require_ingest_token)])
+async def index_knowledge(entry_id: UUID, request: KnowledgeIndexRequest):
+    try:
+        await run_in_threadpool(change_record, "knowledge_entry", entry_id, request.model_dump(mode="json"))
+    except Exception as error:
+        logger.exception("Knowledge indexing failed")
+        raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
+    return {"status": "ok", "knowledge_entry_id": str(entry_id)}
+
+
+@router.delete("/knowledge/{entry_id}", dependencies=[Depends(require_ingest_token)])
+async def remove_knowledge(entry_id: UUID):
+    try:
+        await run_in_threadpool(change_record, "knowledge_entry", entry_id)
+    except Exception as error:
+        logger.exception("Knowledge removal failed")
+        raise HTTPException(status_code=503, detail="Indexing unavailable; retry later.") from error
+    return {"status": "ok", "knowledge_entry_id": str(entry_id)}
+
+
+@router.get("/index/records", dependencies=[Depends(require_ingest_token)])
+async def indexed_records():
+    try:
+        records = await run_in_threadpool(list_index_records)
+    except Exception as error:
+        logger.exception("Unable to inspect indexed records")
+        raise HTTPException(status_code=503, detail="Index inspection unavailable; retry later.") from error
+    return {"status": "ok", "records": records}
 

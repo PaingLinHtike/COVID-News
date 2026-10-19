@@ -372,6 +372,8 @@ Local Windows testing needs a trusted public HTTPS development endpoint for a we
 
 # Phase 2: CSV knowledge import
 
+Implementation setup and commands: [`backend/KNOWLEDGE.md`](../backend/KNOWLEDGE.md). The Laravel importer validates the complete CSV before writing data, prevents duplicate file checksums, normalizes publishers and source documents, and stores every entry as historical and unreviewed. Review commands create an append-only audit record and queue indexing or removal through the same durable `news` queue used by article indexing.
+
 ## 6.1 `dataset_imports`
 
 Stores one record for every uploaded/imported dataset version.
@@ -720,6 +722,8 @@ Example: a queued `ProcessChatRun` job references `chat_runs.id = 018f1d34-7d4a-
 
 # Phase 6: RAG indexing
 
+The internal FastAPI indexing API accepts approved articles and reviewed knowledge entries using a shared server-only token. Chroma metadata includes canonical PostgreSQL identifiers, record type, source, review state, content hash, dates, and the historical marker. Laravel retry and reconciliation commands repair stale records and optionally remove orphan vectors. Time-sensitive retrieval is restricted to approved news; historical citations are explicitly labeled in prompts and API responses.
+
 ## 10.1 Indexing metadata
 
 Each vector record should contain enough metadata to return to PostgreSQL safely.
@@ -944,6 +948,20 @@ The numbers above demonstrate storage shape only; they are not verified health s
 - Original rows remain unchanged and traceable by import, URL, and source row number.
 - Repeated questions are preserved and conflicting answers can be reviewed.
 - Historical/unreviewed records cannot appear as current news.
+
+## Phase 3
+
+- Article lists and details return only approved, published PostgreSQL records with source, categories, canonical URL, publication/fetch/update times, and available full content.
+- Search, category, source, publication date, curated section, ID batch, and stable pagination filters are validated and tested.
+- Home, Explore, Search, Category, Article, and Saved screens load the Laravel API and show loading, empty, offline, error, and retry states.
+
+## Phase 6
+
+- Article and knowledge vectors carry canonical PostgreSQL IDs, source metadata, review state, content hash, date information, and record type.
+- Only published articles and approved, non-expired knowledge entries are eligible for retrieval.
+- Current/latest questions exclude historical knowledge; other answers label historical citations explicitly.
+- Updates replace stale chunks, archive/rejection/expiry queues removal, and reconciliation can retry stale records and prune orphans.
+- `rag_indexed_at` changes only after the internal vector operation succeeds, and every returned citation includes its canonical record ID.
 
 ## Phases 4 and 5
 

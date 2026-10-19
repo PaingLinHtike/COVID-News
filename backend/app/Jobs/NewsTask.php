@@ -73,6 +73,7 @@ class NewsTask implements ShouldQueue
                     ? $client->put($url, [
                         'title'=>$article->title,'content'=>$article->content ?: $article->summary,
                         'url'=>$article->canonical_url,'source'=>$article->source->name,
+                        'source_id'=>$article->source_id,
                         'published_at'=>$article->published_at ? $article->published_at->toIso8601String() : null,
                         'content_hash'=>$article->content_hash,
                     ]) : $client->delete($url);

@@ -245,7 +245,7 @@ export default function AskScreen() {
                         onPress={() => { if (source.url) void Linking.openURL(source.url).catch(() => setOperationError('Could not open this source link.')); }}
                         style={({ pressed }) => [styles.sourceItem, pressed && styles.pressed]}>
                         <AppText color={source.url ? palette.blueText : palette.muted} style={styles.sourceText} numberOfLines={2}>
-                          [{index + 1}] {source.title}
+                          [{index + 1}] {source.title}{source.historical ? ' · Historical source' : source.record_type === 'article' ? ' · Current news' : ''}
                         </AppText>
                       </Pressable>
                     ))}

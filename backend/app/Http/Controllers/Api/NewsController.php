@@ -14,6 +14,9 @@ class NewsController extends Controller
             'canonical_url'=>$a->canonical_url,'image_url'=>$a->image_url,'author'=>$a->author,
             'published_at'=>$a->published_at ? $a->published_at->toIso8601String() : null,
             'approved_at'=>$a->approved_at ? $a->approved_at->toIso8601String() : null,
+            'source_updated_at'=>$a->source_updated_at ? $a->source_updated_at->toIso8601String() : null,
+            'fetched_at'=>$a->fetched_at ? $a->fetched_at->toIso8601String() : null,
+            'updated_at'=>$a->updated_at ? $a->updated_at->toIso8601String() : null,
             'source'=>['id'=>$a->source->id,'name'=>$a->source->name,'website_url'=>$a->source->website_url],
             'categories'=>$a->categories->map(fn ($c)=>['id'=>$c->id,'name'=>$c->name,'slug'=>$c->slug,'primary'=>(bool)$c->pivot->is_primary])->values()];
         if ($detail) $result['content']=$a->content;
@@ -44,7 +47,7 @@ class NewsController extends Controller
         }
         $page=$q->orderByRaw('COALESCE(articles.published_at, articles.approved_at) DESC')->orderBy('articles.id')->paginate($v['per_page'] ?? 20);
         return response()->json(['data'=>$page->getCollection()->map(fn($a)=>self::article($a)),
-            'meta'=>['page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]]);
+            'meta'=>['page'=>$page->currentPage(),'per_page'=>$page->perPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]]);
     }
     public function show(string $id)
     {

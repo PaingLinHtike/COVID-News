@@ -1,4 +1,4 @@
-# Phase 1: news ingestion and Telegram review
+# Phase 1, Phase 3, and Phase 6 operations
 
 Phase 1 adds PostgreSQL news tables, scheduled RSS/Atom/JSON imports, Telegram review, source administration, published-news APIs, frontend news loading, and durable RAG indexing jobs. Newly collected stories are pending. An admin must approve each story before it appears in the app. Rejection keeps the candidate and review history without publishing it.
 
@@ -202,6 +202,8 @@ php artisan queue:failed
 
 `news:retry-index` also retries failed removal for archived/deleted articles. Use `queue:retry FAILED_JOB_UUID` to retry a particular failed message job after checking the failure. Until removal succeeds, an archived article can remain in vector search; monitor `index_error` and the worker. PostgreSQL publication and Chroma indexing are separate operations.
 
+Historical CSV knowledge is imported, reviewed, indexed, expired, and reconciled through the workflow in [`KNOWLEDGE.md`](KNOWLEDGE.md). Only approved entries are retrievable. Current-news questions search approved article vectors only; other answers label historical citations explicitly.
+
 Import outcomes live in `ingestion_runs`, source edits in `news_source_changes`, reviews in `article_reviews`, webhook deduplication in `telegram_updates`, and durable work in `jobs`/`failed_jobs`. Poll `/stats` and review failed jobs as part of deployment monitoring. Raw exception URLs containing Telegram credentials are not logged by the Telegram client.
 
 ## 7. Verification and scope
@@ -216,6 +218,6 @@ Manual smoke check: fetch a verified source → receive preview → reject one i
 
 Implemented support tables beyond the initial plan: `jobs` is needed now for previews/indexing; `telegram_updates` deduplicates deliveries; `news_source_changes` records configuration edits. Candidate uniqueness is `(url_hash, content_hash)` to allow reviewed revisions; each candidate has one final review. Article URL uniqueness uses a SHA-256 URL hash to avoid oversized PostgreSQL index entries. Sources start disabled; publication dates can be null rather than invented.
 
-Home, Explore, Search, Category, Article, and Saved now use published database records. Saved IDs remain stored on this device until Phase 4. Statistics/notifications remain their existing demo behavior until Phase 7. CSV import, persistent chat jobs/history, cross-device bookmarks, and a public admin dashboard are later phases.
+Home, Explore, Search, Category, Article, and Saved now use published database records. Saved IDs remain stored on this device until Phase 4. Statistics/notifications remain their existing demo behavior until Phase 7. Persistent background chat jobs, cross-device bookmarks, and a public admin dashboard are later phases. Historical CSV import and canonical RAG synchronization are implemented.
 
 References: [Laravel 8 scheduling](https://laravel.com/docs/8.x/scheduling), [Laravel 8 queues](https://laravel.com/docs/8.x/queues), [Telegram Bot API](https://core.telegram.org/bots/api).

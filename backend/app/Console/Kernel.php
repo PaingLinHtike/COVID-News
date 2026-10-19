@@ -16,6 +16,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('news:fetch')->everyThirtyMinutes()->withoutOverlapping(30);
+        $schedule->command('knowledge:expire')->hourly()->withoutOverlapping(10);
     }
 
     /**

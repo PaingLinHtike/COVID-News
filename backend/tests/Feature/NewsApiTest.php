@@ -128,8 +128,11 @@ class NewsApiTest extends TestCase
         foreach (['alpha','beta','gamma'] as $s) app(ArticleApproval::class)->decide($this->candidate($s)->id,'approved',$this->admin);
         $this->login();
         $this->getJson('/api/articles?per_page=2')->assertOk()->assertJsonCount(2,'data')->assertJsonPath('meta.last_page',2);
+        $this->getJson('/api/articles?per_page=2')->assertJsonPath('meta.per_page',2)->assertJsonStructure(['data'=>[['fetched_at','updated_at']]]);
         $this->getJson('/api/articles?per_page=2&page=2')->assertOk()->assertJsonCount(1,'data');
         $this->getJson('/api/articles?search=alpha')->assertOk()->assertJsonPath('meta.total',1);
+        $this->getJson('/api/articles?source='.$this->source->id)->assertOk()->assertJsonPath('meta.total',3);
+        $this->getJson('/api/articles?published_after=2027-01-01')->assertOk()->assertJsonPath('meta.total',0);
         $this->getJson('/api/categories/vaccines/articles')->assertOk()->assertJsonPath('meta.total',3);
         $this->getJson('/api/articles?category=unknown')->assertNotFound();
         $this->getJson('/api/articles?per_page=999')->assertStatus(422);

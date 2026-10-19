@@ -1,7 +1,11 @@
 import { api } from './api';
 import { ApiError, isRecord } from './http-client';
 
-export type ChatSource = { title: string; url?: string | null; relevance_score?: number | null };
+export type ChatSource = {
+  title: string; url?: string | null; relevance_score?: number | null;
+  record_type?: 'article' | 'knowledge_entry' | null; record_id?: string | null;
+  published_at?: string | null; historical?: boolean;
+};
 export type ChatResponse = { answer: string; session_id: string; retrieval_query: string; sources: ChatSource[] };
 export type StoredChatMessage = { id: string; role: 'assistant' | 'user'; text: string; sources?: ChatSource[] };
 export type StoredConversation = { id: string; title: string; preview: string; updatedAt: string; messages: StoredChatMessage[] };
@@ -12,6 +16,10 @@ function parseSources(value: unknown): ChatSource[] {
     title: source.title as string,
     url: typeof source.url === 'string' && /^https?:\/\//i.test(source.url) ? source.url : null,
     relevance_score: typeof source.relevance_score === 'number' ? source.relevance_score : null,
+    record_type: source.record_type === 'article' || source.record_type === 'knowledge_entry' ? source.record_type : null,
+    record_id: typeof source.record_id === 'string' ? source.record_id : null,
+    published_at: typeof source.published_at === 'string' ? source.published_at : null,
+    historical: source.historical === true,
   }));
 }
 

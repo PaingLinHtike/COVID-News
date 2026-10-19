@@ -35,8 +35,13 @@ def format_context(documents, token_budget):
         metadata = document.metadata or {}
         source = metadata.get("source", "Unknown source")
         url = metadata.get("url", "")
+        record_type = metadata.get("record_type")
+        historical = bool(metadata.get("historical")) or record_type == "knowledge_entry"
+        content_label = "HISTORICAL REVIEWED KNOWLEDGE" if historical else "CURRENT APPROVED NEWS"
 
-        header = f"[{index}] Source: {source}"
+        header = f"[{index}] {content_label}\nSource: {source}"
+        if metadata.get("published_at"):
+            header += f"\nPublished: {metadata['published_at']}"
         if url:
             header += f"\nURL: {url}"
         block = f"{header}\n{document.page_content.strip()}"
