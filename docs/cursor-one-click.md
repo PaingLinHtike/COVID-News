@@ -18,7 +18,7 @@ For Cursor terminal tabs, use the Cursor tasks above. The older `start-dev.bat` 
 
 ## What Start everything does
 
-1. Checks PHP, Node/npx, ngrok, `.venv`, and the three `.env` files.
+1. Checks PHP, Node/npx, ngrok, `.venv`, Python RAG packages, and the three `.env` files. Missing Python packages are installed from `requirements.txt` into `.venv`.
 2. Confirms the root and Laravel `RAG_INGEST_TOKEN` values match without printing them.
 3. Confirms PostgreSQL is reachable and development ports are free.
 4. Opens separate Cursor terminal tabs for FastAPI, Laravel, the news queue, the scheduler, and Expo/Metro.

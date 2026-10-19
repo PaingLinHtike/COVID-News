@@ -19,13 +19,14 @@ class RagService
         $this->timeout = (int) config('services.rag.timeout', 120);
     }
 
-    public function chat(string $message, string $sessionId): array
+    public function chat(string $message, string $sessionId, array $history = []): array
     {
         $response = Http::acceptJson()
             ->timeout($this->timeout)
             ->post($this->url('/api/chat'), [
                 'message' => $message,
                 'session_id' => $sessionId,
+                'history' => $history,
             ]);
 
         $payload = $this->json($response);

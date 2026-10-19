@@ -8,9 +8,13 @@ from src.api.main import app
 class FakeHistory:
     def __init__(self):
         self.cleared = []
+        self.replaced = []
 
     def clear(self, session_id):
         self.cleared.append(session_id)
+
+    def replace(self, session_id, messages):
+        self.replaced.append((session_id, messages))
 
 
 class FakeChatbot:
@@ -48,6 +52,25 @@ def test_chat_returns_answer_and_sources(monkeypatch):
     assert response.status_code == 200
     assert response.json()["answer"] == "A grounded test answer [1]."
     assert response.json()["sources"][0]["title"] == "Test guidance"
+    assert fake_chatbot.history.replaced == [("chat-123", [])]
+
+
+def test_chat_restores_persisted_history_before_answering(monkeypatch):
+    fake_chatbot = FakeChatbot()
+    monkeypatch.setattr(routes, "_chatbot", fake_chatbot)
+    client = TestClient(app)
+    history = [
+        {"role": "user", "content": "What are the symptoms?"},
+        {"role": "assistant", "content": "Fever and cough are common."},
+    ]
+
+    response = client.post(
+        "/api/chat",
+        json={"message": "What about fatigue?", "session_id": "chat-123", "history": history},
+    )
+
+    assert response.status_code == 200
+    assert fake_chatbot.history.replaced == [("chat-123", history)]
 
 
 def test_clear_session_clears_chat_history(monkeypatch):

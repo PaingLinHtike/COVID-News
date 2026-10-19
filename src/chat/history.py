@@ -125,6 +125,23 @@ class ChatHistory:
             session["updated_at"] = now
             return [message.copy() for message in session["messages"]]
 
+    def replace(self, session_id, messages):
+        session_id = str(session_id).strip()
+        if not session_id:
+            raise ValueError("session_id must not be empty")
+        normalized = []
+        for message in messages:
+            role = str(message.get("role", "")).strip()
+            content = str(message.get("content", "")).strip()
+            if role not in {"user", "assistant"} or not content:
+                raise ValueError("history messages require a valid role and content")
+            normalized.append({"role": role, "content": content})
+        self._trim_messages(normalized)
+        now = time.monotonic()
+        with self._lock:
+            self._remove_expired_sessions(now)
+            self._sessions[session_id] = {"messages": normalized, "updated_at": now}
+
     def clear(self, session_id):
         with self._lock:
             self._sessions.pop(str(session_id).strip(), None)

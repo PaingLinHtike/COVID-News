@@ -7,7 +7,7 @@
 - Native remembered tokens use SecureStore. Passwords are never saved. Unchecked remember-me and web sessions are memory-only.
 - Non-remembered API tokens expire after 12 hours; remembered tokens after 30 days. Logout revokes the current token. A 401 clears the frontend session. An offline startup does not discard a saved token: retry or sign out.
 - Account name and email are saved to Laravel. Photo, phone, region, language, notification preferences, onboarding completion and saved articles are per-user local settings. Language/region preferences do not yet translate text or change the sample statistics.
-- Chat conversations and active requests survive screen navigation and normal app backgrounding while the operating system keeps the app process alive. They support create/rename/delete/retry and are discarded from frontend memory on logout/restart. Chat text is not persisted in unencrypted device storage. Server session IDs are namespaced by authenticated user to prevent cross-account history access.
+- Chat conversations and active requests survive screen navigation and normal app backgrounding. Successful user/assistant messages are stored by Laravel in PostgreSQL and restored after logout, login, or app restart. Conversations support create/rename/delete/retry and remain isolated by authenticated user. Chat text is not placed in unencrypted device storage. Server session IDs are namespaced by authenticated user to prevent cross-account RAG history access.
 - Search and trending links search the local sample article catalog. Bookmark/remove/clear/sort, article actions and native sharing work. Statistics periods select different sample series.
 - Network/loading/empty/error states distinguish unavailable services from empty results. Malformed JSON, including PHP warning HTML before JSON, produces a retryable error rather than reading `answer` from null.
 
@@ -99,7 +99,7 @@ php artisan test --filter=ChatApiTest
 7. Saved/articles: bookmark, reopen Saved, sort, remove, cancel/confirm clear-all, open article menu and share. Test an unknown article link.
 8. Chat: send, create, switch, rename and delete. Stop FastAPI to test retry. Navigate away during a request, return, and retry the interrupted message. Verify a failed delete retains the conversation.
 9. Statistics: select every period and verify the chart, dates and change value update. Notifications should show an honest empty inbox and a link to saved preferences.
-10. Logout: verify the current server token is revoked when online, device token and in-memory chat are cleared, and protected links are blocked. If offline, local logout should warn that server revocation could not be confirmed.
+10. Logout: verify the current server token is revoked when online, protected links are blocked, and the same user's PostgreSQL chat history returns after signing in again. If offline, local logout should warn that server revocation could not be confirmed.
 
 ## Deliberate remaining boundaries
 

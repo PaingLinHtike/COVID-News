@@ -36,11 +36,14 @@ def get_chatbot():
     return _chatbot
 
 
-def run_chat(message, session_id):
+def run_chat(message, session_id, history=None):
     # SentenceTransformer and the in-memory history are shared by requests.
     # Serialising access avoids model/session races in the first deployment.
     with _request_lock:
-        return get_chatbot().ask(message, session_id=session_id)
+        chatbot = get_chatbot()
+        if history is not None:
+            chatbot.history.replace(session_id, history)
+        return chatbot.ask(message, session_id=session_id)
 
 
 def serialize_sources(documents):
@@ -84,6 +87,7 @@ async def chat(request: ChatRequest):
             run_chat,
             message,
             session_id,
+            [item.model_dump() for item in request.history],
         )
     except (EnvironmentError, FileNotFoundError, NotImplementedError, ValueError) as error:
         logger.exception("RAG chatbot configuration error")

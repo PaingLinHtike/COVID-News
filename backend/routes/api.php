@@ -38,6 +38,8 @@ Route::middleware(['auth:sanctum', EnsureSessionFresh::class])->group(function (
     Route::patch('/auth/profile', [AuthController::class, 'profile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/chat', [ChatController::class, 'send']);
+    Route::get('/chat/conversations', [ChatController::class, 'conversations']);
+    Route::patch('/chat/conversations/{sessionId}', [ChatController::class, 'renameConversation']);
     Route::delete('/chat/sessions/{sessionId}', [ChatController::class, 'clearSession']);
     Route::get('/user', function (Request $request) { return $request->user(); });
 });

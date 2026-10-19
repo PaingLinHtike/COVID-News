@@ -16,7 +16,7 @@ import {
 import { AppIcon, AppText, fonts, palette, Screen } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { useProfilePreview } from '@/context/profile-preview';
-import { clearChatSession } from '@/services/chat-api';
+import { clearChatSession, renameChatConversation } from '@/services/chat-api';
 import { newConversationId, useChat, type ChatMessage, type Conversation } from '@/context/chat';
 import { OfflineBanner } from '@/components/status-panel';
 
@@ -34,7 +34,10 @@ export default function AskScreen() {
   const { topic } = useLocalSearchParams<{ topic?: string }>();
   const { profile } = useProfilePreview();
   const firstName = profile.name.trim().split(/\s+/)[0] || 'there';
-  const { conversations, setConversations, activeId, setActiveId, sendingConversationId, sendMessage: sendInBackground } = useChat();
+  const {
+    conversations, setConversations, activeId, setActiveId, sendingConversationId,
+    historyLoading, historyError, reloadHistory, sendMessage: sendInBackground,
+  } = useChat();
   const [draft, setDraft] = useState(topic ? `Tell me about ${topic.toLowerCase()}` : '');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export default function AskScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   function createNewChat() {
     const id = newConversationId();
@@ -84,20 +88,28 @@ export default function AskScreen() {
   }
 
   function beginRename(conversation: Conversation) {
+    setOperationError(null);
     setRenameId(conversation.id);
     setRenameValue(conversation.title);
     setHistoryOpen(false);
   }
 
-  function saveRename() {
+  async function saveRename() {
     const title = renameValue.trim();
-    if (!renameId || !title) return;
+    if (!renameId || !title || renaming) return;
+    setRenaming(true); setOperationError(null);
+    try { await renameChatConversation(renameId, title); }
+    catch (error) {
+      setOperationError(error instanceof Error ? error.message : 'Could not rename conversation.');
+      setRenaming(false); return;
+    }
     setConversations((current) => current.map((conversation) => (
       conversation.id === renameId ? { ...conversation, title } : conversation
     )));
     setRenameId(null);
     setRenameValue('');
     setHistoryOpen(true);
+    setRenaming(false);
   }
 
   function requestDelete(id: string) {
@@ -288,6 +300,11 @@ export default function AskScreen() {
               <AppText weight="bold" color="white" style={styles.newChatText}>New chat</AppText>
             </Pressable>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.historyList}>
+              {historyLoading ? <ActivityIndicator accessibilityLabel="Loading conversation history" color={palette.blue} /> : null}
+              {historyError ? <View style={styles.historyError}>
+                <AppText accessibilityRole="alert" color={palette.danger}>{historyError}</AppText>
+                <Pressable accessibilityRole="button" onPress={() => { void reloadHistory(); }}><AppText weight="bold" color={palette.blue}>Retry history</AppText></Pressable>
+              </View> : null}
               {conversations.map((conversation) => {
                 const selected = conversation.id === activeId;
                 return (
@@ -322,18 +339,19 @@ export default function AskScreen() {
               accessibilityLabel="Conversation name"
               value={renameValue}
               onChangeText={setRenameValue}
-              onSubmitEditing={saveRename}
+              onSubmitEditing={() => { void saveRename(); }}
               returnKeyType="done"
               maxLength={60}
               selectionColor={palette.blue}
               style={styles.renameInput}
             />
+            {operationError ? <AppText accessibilityRole="alert" color={palette.danger}>{operationError}</AppText> : null}
             <View style={styles.dialogActions}>
               <Pressable onPress={() => { setRenameId(null); setHistoryOpen(true); }} style={styles.secondaryDialogButton}>
                 <AppText weight="bold">Cancel</AppText>
               </Pressable>
-              <Pressable disabled={!renameValue.trim()} onPress={saveRename} style={[styles.primaryDialogButton, !renameValue.trim() && styles.disabledButton]}>
-                <AppText weight="bold" color="white">Save</AppText>
+              <Pressable disabled={!renameValue.trim() || renaming} onPress={() => { void saveRename(); }} style={[styles.primaryDialogButton, (!renameValue.trim() || renaming) && styles.disabledButton]}>
+                {renaming ? <ActivityIndicator color="white" /> : <AppText weight="bold" color="white">Save</AppText>}
               </Pressable>
             </View>
           </View>
@@ -407,6 +425,7 @@ const styles = StyleSheet.create({
   newChatButton: { minHeight: 54, borderRadius: 18, backgroundColor: palette.blue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 24 },
   newChatText: { fontSize: 16 },
   historyList: { gap: 12, paddingTop: 18, paddingBottom: 32 },
+  historyError: { gap: 8, padding: 12, borderRadius: 14, backgroundColor: '#FDEAEA' },
   historyItem: { borderRadius: 20, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, padding: 14 },
   historyItemActive: { borderColor: '#B9CFFF', backgroundColor: palette.blueTint },
   historyMain: { paddingRight: 4 },
