@@ -2,9 +2,11 @@ import { AppIcon, type IconName } from './app-icon';
 import { Thumbnail, type ThumbVariant } from './news-artwork';
 import { GradientBackground } from './gradient-background';
 import { router, type Href } from 'expo-router';
+import { useChat } from '@/context/chat';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -143,6 +145,7 @@ export type NavKey = (typeof navItems)[number]['key'];
 
 export function BottomNav({ active }: { active: NavKey }) {
   const insets = useSafeAreaInsets();
+  const { sendingConversationId } = useChat();
   return (
     <View style={[styles.bottomNav, { paddingBottom: Math.max(24, insets.bottom) }]}>
       <View style={styles.bottomNavInner}>
@@ -168,6 +171,11 @@ export function BottomNav({ active }: { active: NavKey }) {
                   size={isAsk ? 26 : 25}
                   color={isAsk ? palette.surface : selected ? palette.blue : palette.muted}
                 />
+                {isAsk && sendingConversationId ? (
+                  <View accessibilityLabel="Ask AI is working in the background" style={styles.aiWorkingBadge}>
+                    <ActivityIndicator color={palette.surface} size="small" />
+                  </View>
+                ) : null}
               </View>
               <AppText
                 weight={selected ? 'bold' : 'medium'}
@@ -329,6 +337,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
   },
   navLabel: { fontSize: 12, lineHeight: 17 },
+  aiWorkingBadge: { position: 'absolute', width: 22, height: 22, right: -8, top: -8, borderRadius: 11, backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center', transform: [{ scale: 0.72 }] },
   pressed: { opacity: 0.68 },
   searchField: {
     height: 56,
@@ -346,7 +355,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 7 },
     elevation: 3,
   },
-  searchPlaceholder: { flex: 1, fontSize: 16, lineHeight: 22 },
+  searchPlaceholder: {
+    flex: 1,
+    height: '100%',
+    paddingVertical: 0,
+    fontSize: 16,
+    lineHeight: 22,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
   searchControls: { width: 38, alignSelf: 'stretch', borderRadius: 14, marginRight: 8, backgroundColor: palette.blueTint, alignItems: 'center', justifyContent: 'center' },
   topicRule: { flexDirection: 'row', gap: 38, overflow: 'hidden', height: 6, alignItems: 'flex-end', marginHorizontal: 12 },
   topicRuleLine: { width: 82, borderTopWidth: 1, borderColor: palette.line },

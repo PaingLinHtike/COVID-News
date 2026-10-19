@@ -7,7 +7,7 @@
 - Native remembered tokens use SecureStore. Passwords are never saved. Unchecked remember-me and web sessions are memory-only.
 - Non-remembered API tokens expire after 12 hours; remembered tokens after 30 days. Logout revokes the current token. A 401 clears the frontend session. An offline startup does not discard a saved token: retry or sign out.
 - Account name and email are saved to Laravel. Photo, phone, region, language, notification preferences, onboarding completion and saved articles are per-user local settings. Language/region preferences do not yet translate text or change the sample statistics.
-- Chat conversations survive screen navigation, support create/rename/delete/retry, and are discarded from frontend memory on logout/restart. Chat text is not persisted in unencrypted device storage. Server session IDs are namespaced by authenticated user to prevent cross-account history access.
+- Chat conversations and active requests survive screen navigation and normal app backgrounding while the operating system keeps the app process alive. They support create/rename/delete/retry and are discarded from frontend memory on logout/restart. Chat text is not persisted in unencrypted device storage. Server session IDs are namespaced by authenticated user to prevent cross-account history access.
 - Search and trending links search the local sample article catalog. Bookmark/remove/clear/sort, article actions and native sharing work. Statistics periods select different sample series.
 - Network/loading/empty/error states distinguish unavailable services from empty results. Malformed JSON, including PHP warning HTML before JSON, produces a retryable error rather than reading `answer` from null.
 
@@ -106,5 +106,6 @@ php artisan test --filter=ChatApiTest
 - News, article copy and statistics are fixtures, not live health information. Replace the catalog/data layer before launch.
 - Notifications opens an empty inbox; preferences persist, but no push subscription, delivery or inbox backend has been added.
 - Password-reset email, OAuth, email verification delivery, published terms/privacy documents, database-synced bookmarks/settings and durable chat history are not implemented by this foundation change.
+- Force-closing the app or an operating-system process kill cannot keep a JavaScript network request alive. Durable processing across termination requires a server job queue plus a result endpoint and is not part of this change.
 - AsyncStorage settings survive logout for the same account on this device. Logout removes credentials and in-memory content, not saved bookmarks/preferences. A device-data deletion feature is separate.
 - Restrict production CORS, serve over HTTPS, protect the internal RAG service, review auth/rate-limit policies, and resolve the existing PHP/Laravel compatibility warnings before deployment.

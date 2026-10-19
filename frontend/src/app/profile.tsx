@@ -107,7 +107,7 @@ export default function ProfileScreen() {
           onPress={() => { void toggle('statistics'); }}
         />
       </View>
-      <FormButton title="Sign out" secondary loading={busy} onPress={() => { void logout(); }} />
+      <FormButton title="Sign out" loading={busy} style={styles.signOutButton} onPress={() => { void logout(); }} />
     </Screen>
   );
 }
@@ -173,5 +173,6 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: palette.blue },
   toggleThumb: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.surface, shadowColor: palette.navy, shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   toggleThumbOn: { alignSelf: 'flex-end' },
+  signOutButton: { backgroundColor: palette.danger },
 });
 

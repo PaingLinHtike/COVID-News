@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,7 +16,7 @@ import {
 import { AppIcon, AppText, fonts, palette, Screen } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { useProfilePreview } from '@/context/profile-preview';
-import { clearChatSession, sendChatMessage } from '@/services/chat-api';
+import { clearChatSession } from '@/services/chat-api';
 import { newConversationId, useChat, type ChatMessage, type Conversation } from '@/context/chat';
 import { OfflineBanner } from '@/components/status-panel';
 
@@ -34,13 +34,12 @@ export default function AskScreen() {
   const { topic } = useLocalSearchParams<{ topic?: string }>();
   const { profile } = useProfilePreview();
   const firstName = profile.name.trim().split(/\s+/)[0] || 'there';
-  const { conversations, setConversations, activeId, setActiveId } = useChat();
+  const { conversations, setConversations, activeId, setActiveId, sendingConversationId, sendMessage: sendInBackground } = useChat();
   const [draft, setDraft] = useState(topic ? `Tell me about ${topic.toLowerCase()}` : '');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [sendingConversationId, setSendingConversationId] = useState<string | null>(null);
 
   const activeConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === activeId) ?? conversations[0],
@@ -49,15 +48,9 @@ export default function AskScreen() {
   const hasPendingRequest = sendingConversationId !== null;
   const isSending = sendingConversationId === activeConversation?.id;
 
-  const requestRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const alive = useRef(true);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; requestRef.current?.abort(); };
-  }, []);
 
   function createNewChat() {
     const id = newConversationId();
@@ -82,73 +75,12 @@ export default function AskScreen() {
 
   async function sendMessage(value = draft, retryId?: string) {
     const message = value.trim();
-    if (!message || !activeConversation || requestRef.current) return;
-    if (message.length > 2000) { setOperationError('Please keep messages under 2,000 characters.'); return; }
+    if (!message || !activeConversation || hasPendingRequest) return;
     setOperationError(null);
-    const controller = new AbortController();
-    requestRef.current = controller;
-
     const conversationId = activeConversation.id;
-    const timestamp = Date.now();
-    const userMessage: ChatMessage = { id: `user-${timestamp}`, role: 'user', text: message };
-    setConversations((current) => current.map((conversation) => {
-      if (conversation.id !== conversationId) return conversation;
-      const title = conversation.title === 'New chat'
-        ? message.split(/\s+/).slice(0, 6).join(' ')
-        : conversation.title;
-      return {
-        ...conversation,
-        title,
-        preview: message,
-        updatedAt: 'Now',
-        messages: retryId ? conversation.messages.filter((item) => item.id !== retryId) : [...conversation.messages, userMessage],
-      };
-    }));
     setDraft('');
-    setSendingConversationId(conversationId);
-
-    try {
-      const response = await sendChatMessage(message, conversationId, controller.signal);
-      if (!alive.current) throw new Error('The request was interrupted when you left this screen. Please retry.');
-      const assistantMessage: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        text: response.answer,
-        sources: response.sources,
-      };
-      setConversations((current) => current.map((conversation) => (
-        conversation.id === conversationId
-          ? {
-              ...conversation,
-              preview: response.answer,
-              updatedAt: 'Now',
-              messages: [...conversation.messages, assistantMessage],
-            }
-          : conversation
-      )));
-    } catch (error) {
-      // The provider survives tab navigation. Keep a retry action for aborted
-      // requests; after logout the provider is unmounted and discards this update.
-      const text = error instanceof Error
-        ? error.message
-        : 'The AI service is unavailable. Please try again.';
-      setConversations((current) => current.map((conversation) => (
-        conversation.id === conversationId
-          ? {
-              ...conversation,
-              messages: [...conversation.messages, {
-                id: `assistant-error-${Date.now()}`,
-                role: 'assistant',
-                text,
-                retryMessage: message,
-              }],
-            }
-          : conversation
-      )));
-    } finally {
-      requestRef.current = null;
-      if (alive.current) setSendingConversationId(null);
-    }
+    try { await sendInBackground(conversationId, message, retryId); }
+    catch (error) { setOperationError(error instanceof Error ? error.message : 'Could not send message.'); }
   }
 
   function beginRename(conversation: Conversation) {
@@ -183,7 +115,6 @@ export default function AskScreen() {
       setOperationError(error instanceof Error ? error.message : 'Could not delete conversation. Retry.');
       setDeleting(false); return;
     }
-    if (!alive.current) return;
     let remaining = conversations.filter((conversation) => conversation.id !== deleteId);
     if (remaining.length === 0) {
       remaining = [{
