@@ -23,8 +23,12 @@ node_modules/
 frontend/dist/
 
 # Editor files
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .idea/
+
+# Local development launcher state
+.dev-processes.json
 
 # Operating system
 .DS_Store
