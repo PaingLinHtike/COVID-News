@@ -2,6 +2,8 @@
 
 The launcher checks required commands and local environment files, confirms PostgreSQL is reachable, prevents duplicate port use, and starts each long-running service in a named PowerShell window. It does not display or save secret values.
 
+Command lookup accepts normal executables and Windows command shims such as the `php.bat` provided by Laravel Herd.
+
 ## Cursor actions
 
 Open the repository root folder in Cursor. Do not open only `frontend` or `backend`.

@@ -24,10 +24,10 @@ try {
         }
     }
 
-    Assert-Command 'php.exe' 'Add PHP to PATH and reopen Cursor.'
-    Assert-Command 'npx.cmd' 'Install Node.js and reopen Cursor.'
+    Assert-Command 'php' 'Add PHP to PATH and reopen Cursor.'
+    Assert-Command 'npx' 'Install Node.js and reopen Cursor.'
     if (-not $SkipTelegram) {
-        Assert-Command 'ngrok.exe' 'Install ngrok, add it to PATH, and reopen Cursor; or use the start-without-Telegram task.'
+        Assert-Command 'ngrok' 'Install ngrok, add it to PATH, and reopen Cursor; or use the start-without-Telegram task.'
     }
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
         throw "Python virtual environment was not found at $python."
