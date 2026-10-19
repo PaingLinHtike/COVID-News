@@ -3,80 +3,146 @@
   "tasks": [
     {
       "label": "COVID: Start everything",
-      "type": "process",
-      "command": "powershell.exe",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\start-dev.ps1"
-      ],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      }
+      "dependsOrder": "sequence",
+      "dependsOn": ["COVID: Prepare environment", "COVID: Start core services", "COVID: Start Telegram services"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
     },
     {
       "label": "COVID: Start without Telegram tunnel",
+      "dependsOrder": "sequence",
+      "dependsOn": ["COVID: Prepare without Telegram", "COVID: Start core services"],
+      "problemMatcher": []
+    },
+    {
+      "label": "COVID: Prepare environment",
       "type": "process",
       "command": "powershell.exe",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\start-dev.ps1",
-        "-SkipTelegram"
-      ],
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\prepare-dev.ps1"],
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      }
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Prepare without Telegram",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\prepare-dev.ps1", "-SkipTelegram"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Start core services",
+      "dependsOrder": "parallel",
+      "dependsOn": ["COVID: FastAPI", "COVID: Laravel", "COVID: News queue", "COVID: Scheduler", "COVID: Expo"],
+      "problemMatcher": []
+    },
+    {
+      "label": "COVID: Start Telegram services",
+      "dependsOrder": "sequence",
+      "dependsOn": ["COVID: ngrok", "COVID: Register Telegram webhook"],
+      "problemMatcher": []
+    },
+    {
+      "label": "COVID: FastAPI",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "FastAPI"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Laravel",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "Laravel"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: News queue",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "NewsQueue"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Scheduler",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "Scheduler"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Expo",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "Expo", "-ClearExpo"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: ngrok",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\run-dev-service.ps1", "-Service", "Ngrok"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "covid-dev",
+        "pattern": { "regexp": "^(THIS_PATTERN_WILL_NOT_MATCH)(.*)$", "file": 1, "message": 2 },
+        "background": { "activeOnStart": true, "beginsPattern": "^$", "endsPattern": "\\[READY\\]" }
+      },
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Register Telegram webhook",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\register-telegram-webhook.ps1"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
     },
     {
       "label": "COVID: Check services",
       "type": "process",
       "command": "powershell.exe",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\check-dev.ps1"
-      ],
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\check-dev.ps1"],
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      }
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
     },
     {
       "label": "COVID: Stop everything",
       "type": "process",
       "command": "powershell.exe",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}\\scripts\\stop-dev.ps1"
-      ],
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\stop-dev.ps1"],
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      }
+      "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
     }
   ]
 }

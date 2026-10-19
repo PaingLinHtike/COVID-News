@@ -29,6 +29,7 @@ frontend/dist/
 
 # Local development launcher state
 .dev-processes.json
+.dev-processes/
 
 # Operating system
 .DS_Store

@@ -16,6 +16,18 @@ $checks.Add([pscustomobject]@{ Service = 'ngrok'; Ready = Test-HttpEndpoint 'htt
 $checks | Format-Table -AutoSize
 
 $statePath = Join-Path $root '.dev-processes.json'
+$stateDirectory = Join-Path $root '.dev-processes'
+if (Test-Path -LiteralPath $stateDirectory -PathType Container) {
+    Write-Host 'Cursor terminal services:' -ForegroundColor Cyan
+    foreach ($stateFile in Get-ChildItem -LiteralPath $stateDirectory -Filter '*.json' -File) {
+        try {
+            $entry = Get-Content -LiteralPath $stateFile.FullName -Raw | ConvertFrom-Json
+            $running = [bool](Get-Process -Id $entry.pid -ErrorAction SilentlyContinue)
+            $color = if ($running) { 'Green' } else { 'Red' }
+            Write-Host ("[{0}] {1} (PID {2})" -f $(if ($running) { 'RUNNING' } else { 'STOPPED' }), $entry.name, $entry.pid) -ForegroundColor $color
+        } catch { }
+    }
+}
 if (Test-Path -LiteralPath $statePath) {
     Write-Host 'Launcher processes:' -ForegroundColor Cyan
     foreach ($entry in @(Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json)) {
