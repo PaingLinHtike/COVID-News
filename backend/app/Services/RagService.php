@@ -28,7 +28,11 @@ class RagService
                 'session_id' => $sessionId,
             ]);
 
-        return $this->json($response);
+        $payload = $this->json($response);
+        if (!isset($payload['answer']) || !is_string($payload['answer']) || trim($payload['answer']) === '' || !isset($payload['sources']) || !is_array($payload['sources'])) {
+            throw new \UnexpectedValueException('The RAG service returned an invalid chat response.');
+        }
+        return $payload;
     }
 
     public function clearSession(string $sessionId): array
@@ -58,6 +62,9 @@ class RagService
     {
         $response->throw();
 
-        return $response->json() ?? [];
+        $payload = $response->json();
+        if (!is_array($payload)) throw new \UnexpectedValueException('The RAG service did not return JSON.');
+        return $payload;
     }
 }
+

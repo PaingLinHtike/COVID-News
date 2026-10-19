@@ -6,21 +6,41 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText, commonStyles, type IconName, palette, Screen } from '@/components/covid-ui';
 import { profileInitials, useProfilePreview } from '@/context/profile-preview';
+import { useAuth } from '@/context/auth';
+import { usePreferences } from '@/context/preferences';
+import { FormButton } from '@/components/account-form';
 
 export default function ProfileScreen() {
+  const { signOut } = useAuth();
+  const { preferences, update } = usePreferences();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { profile } = useProfilePreview();
   const accountRows: { label: string; value: string; icon: IconName; tint: string; color: string }[] = [
     { label: 'Full name', value: profile.name, icon: 'user', tint: palette.blueTint, color: palette.blue },
     { label: 'Email', value: profile.email, icon: 'mail', tint: palette.tealTint, color: palette.tealText },
     { label: 'Region for statistics', value: profile.region, icon: 'location', tint: '#E8EEF7', color: palette.navy },
   ];
-  const [breaking, setBreaking] = useState(true);
-  const [digest, setDigest] = useState(true);
-  const [statistics, setStatistics] = useState(false);
+  const { breaking, digest, statistics } = preferences.notifications;
+  async function toggle(key: keyof typeof preferences.notifications) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try { await update((previous) => ({ ...previous, notifications: { ...previous.notifications, [key]: !previous.notifications[key] } })); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Could not save preference.'); }
+    finally { setBusy(false); }
+  }
+  async function logout() {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try { await signOut(); }
+    catch { setError('Could not clear the saved session. Please retry sign out.'); }
+    finally { setBusy(false); }
+  }
 
   return (
     <Screen activeTab="profile">
       <AppText weight="extraBold" style={commonStyles.pageTitle}>Profile</AppText>
+      {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
 
       <View style={[commonStyles.card, styles.profileCard]}>
         <View style={styles.avatar}>
@@ -53,6 +73,7 @@ export default function ProfileScreen() {
       </View>
 
       <AppText weight="bold" color={palette.muted} style={styles.sectionLabel}>NOTIFICATIONS</AppText>
+      <AppText color={palette.muted}>Preferences are saved locally. Live push delivery is not connected.</AppText>
       <View style={[commonStyles.card, styles.groupCard]}>
         <NotificationRow
           icon="bell"
@@ -61,7 +82,8 @@ export default function ProfileScreen() {
           title="Breaking news alerts"
           detail="Major developments as they happen"
           value={breaking}
-          onPress={() => setBreaking((current) => !current)}
+          disabled={busy}
+          onPress={() => { void toggle('breaking'); }}
         />
         <NotificationRow
           icon="article"
@@ -70,7 +92,8 @@ export default function ProfileScreen() {
           title="Daily digest"
           detail="Top stories every morning, 8:00 AM"
           value={digest}
-          onPress={() => setDigest((current) => !current)}
+          disabled={busy}
+          onPress={() => { void toggle('digest'); }}
         />
         <NotificationRow
           icon="chart"
@@ -80,9 +103,11 @@ export default function ProfileScreen() {
           detail="Weekly summary for your region"
           value={statistics}
           last
-          onPress={() => setStatistics((current) => !current)}
+          disabled={busy}
+          onPress={() => { void toggle('statistics'); }}
         />
       </View>
+      <FormButton title="Sign out" secondary loading={busy} onPress={() => { void logout(); }} />
     </Screen>
   );
 }
@@ -96,6 +121,7 @@ function NotificationRow({
   value,
   last,
   onPress,
+  disabled,
 }: {
   icon: IconName;
   color: string;
@@ -105,9 +131,10 @@ function NotificationRow({
   value: boolean;
   last?: boolean;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.notificationRow, !last && styles.rowBorder]}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={title} accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={onPress} style={[styles.notificationRow, !last && styles.rowBorder]}>
       <View style={[styles.rowIcon, { backgroundColor: tint }]}><AppIcon name={icon} color={color} size={22} /></View>
       <View style={styles.rowCopy}>
         <AppText weight="semibold" style={styles.notificationTitle}>{title}</AppText>
@@ -147,3 +174,4 @@ const styles = StyleSheet.create({
   toggleThumb: { width: 24, height: 24, borderRadius: 12, backgroundColor: palette.surface, shadowColor: palette.navy, shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   toggleThumbOn: { alignSelf: 'flex-end' },
 });
+

@@ -18,10 +18,13 @@ class ChatController extends Controller
         ]);
 
         try {
-            return response()->json($ragService->chat(
+            $result = $ragService->chat(
                 trim($validated['message']),
-                trim($validated['session_id'])
-            ));
+                $this->sessionKey($request, trim($validated['session_id']))
+            );
+            // Keep the public ID stable while isolating Python history by user.
+            $result['session_id'] = trim($validated['session_id']);
+            return response()->json($result);
         } catch (Throwable $error) {
             report($error);
 
@@ -31,7 +34,7 @@ class ChatController extends Controller
         }
     }
 
-    public function clearSession(string $sessionId, RagService $ragService): JsonResponse
+    public function clearSession(Request $request, string $sessionId, RagService $ragService): JsonResponse
     {
         if (trim($sessionId) === '' || strlen($sessionId) > 120) {
             return response()->json([
@@ -40,7 +43,7 @@ class ChatController extends Controller
         }
 
         try {
-            return response()->json($ragService->clearSession($sessionId));
+            return response()->json($ragService->clearSession($this->sessionKey($request, $sessionId)));
         } catch (Throwable $error) {
             report($error);
 
@@ -48,6 +51,11 @@ class ChatController extends Controller
                 'message' => 'The conversation could not be cleared.',
             ], 503);
         }
+    }
+
+    private function sessionKey(Request $request, string $sessionId): string
+    {
+        return hash_hmac('sha256', $request->user()->id.':'.$sessionId, (string) config('app.key'));
     }
 
     public function health(RagService $ragService): JsonResponse
@@ -69,3 +77,4 @@ class ChatController extends Controller
         }
     }
 }
+

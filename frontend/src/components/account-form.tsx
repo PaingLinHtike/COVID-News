@@ -1,6 +1,6 @@
 import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
   TextInput, View, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,10 +68,11 @@ export function FormField({ label, icon, note, password = false, error, ...input
   );
 }
 
-export function FormButton({ title, onPress, secondary = false, icon, style }: {
-  title: string; onPress: () => void; secondary?: boolean; icon?: IconName; style?: ViewStyle;
+export function FormButton({ title, onPress, secondary = false, icon, style, loading = false, disabled = false }: {
+  title: string; onPress: () => void; secondary?: boolean; icon?: IconName; style?: ViewStyle; loading?: boolean; disabled?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondaryButton, style, pressed && commonStyles.pressed]}>
+  return <Pressable accessibilityRole="button" disabled={loading || disabled} accessibilityState={{ disabled: loading || disabled, busy: loading }} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondaryButton, style, (loading || disabled) && { opacity: 0.6 }, pressed && commonStyles.pressed]}>
+    {loading ? <ActivityIndicator color={secondary ? palette.blue : 'white'} /> : null}
     {icon ? <AppIcon name={icon} color={secondary ? palette.navy : 'white'} size={21} /> : null}
     <AppText weight="bold" color={secondary ? palette.navy : 'white'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.buttonLabel}>{title}</AppText>
   </Pressable>;
@@ -158,3 +159,4 @@ const styles = StyleSheet.create({
   selectText: { flex: 1, fontSize: 16, lineHeight: 22 },
   option: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderColor: palette.line },
 });
+

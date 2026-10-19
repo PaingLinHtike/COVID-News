@@ -3,11 +3,13 @@ import { Thumbnail, type ThumbVariant } from './news-artwork';
 import { GradientBackground } from './gradient-background';
 import { router, type Href } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
+import { useState } from 'react';
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   type TextProps,
   View,
   type ViewStyle,
@@ -182,16 +184,16 @@ export function BottomNav({ active }: { active: NavKey }) {
 }
 
 export function SearchField({ placeholder, controls = false }: { placeholder: string; controls?: boolean }) {
+  const [query, setQuery] = useState('');
+  const search = () => router.push({ pathname: '/search', params: { q: query.trim() } });
   return (
     <View style={[styles.searchField, controls && { height: 40 }]}>
       <AppIcon name="search" size={25} color={controls ? palette.muted : palette.blue} />
-      <AppText color={palette.muted} style={styles.searchPlaceholder} numberOfLines={1}>
-        {placeholder}
-      </AppText>
+      <TextInput accessibilityLabel="Search news" value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" placeholder={placeholder} placeholderTextColor={palette.muted} style={[styles.searchPlaceholder, { fontFamily: fonts.regular, color: palette.navy }]} />
       {controls ? (
-        <View style={styles.searchControls}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search and filter articles" onPress={search} style={styles.searchControls}>
           <AppIcon name="sliders" color={palette.blue} size={23} />
-        </View>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -384,4 +386,5 @@ const styles = StyleSheet.create({
   savedLabel: { fontSize: 12, lineHeight: 16, marginTop: 2 },
   savedIcon: { position: 'absolute', right: 16, bottom: 25 },
 });
+
 

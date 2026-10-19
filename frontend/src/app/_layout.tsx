@@ -7,8 +7,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { StatusBar } from 'react-native';
-import { ProfilePreviewProvider } from '@/context/profile-preview';
+import { ActivityIndicator, StatusBar, View } from 'react-native';
+import { AuthProvider, useAuth } from '@/context/auth';
+import { PreferencesProvider, usePreferences } from '@/context/preferences';
+import { FormButton } from '@/components/account-form';
+import { AppText } from '@/components/covid-ui';
+import { ChatProvider } from '@/context/chat';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -34,9 +38,41 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
-      <ProfilePreviewProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F8FAFC' } }} />
-      </ProfilePreviewProvider>
+      <AuthProvider><SessionLayout /></AuthProvider>
     </>
   );
 }
+
+function SessionLayout() {
+  const { user, loading, restoreError, retry, signOut } = useAuth();
+  if (loading) return <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator accessibilityLabel="Restoring session" /></View>;
+  if (restoreError) return <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 20 }}>
+    <AppText accessibilityRole="alert">{restoreError}</AppText>
+    <FormButton title="Retry connection" onPress={retry} />
+    <FormButton title="Sign out on this device" secondary onPress={() => { void signOut().catch(retry); }} />
+  </View>;
+  if (user) return <PreferencesProvider key={user.id}><ChatProvider><AuthenticatedNavigator /></ChatProvider></PreferencesProvider>;
+  return <Navigator signedIn={false} onboarded={false} />;
+}
+
+function AuthenticatedNavigator() {
+  const { preferences } = usePreferences();
+  return <Navigator signedIn onboarded={preferences.onboardingComplete} />;
+}
+
+function Navigator({ signedIn, onboarded }: { signedIn: boolean; onboarded: boolean }) {
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F8FAFC' } }}>
+    <Stack.Screen name="index" />
+    <Stack.Protected guard={!signedIn}>
+      <Stack.Screen name="sign-in" /><Stack.Screen name="sign-up" />
+    </Stack.Protected>
+    <Stack.Protected guard={signedIn && !onboarded}><Stack.Screen name="onboarding" /></Stack.Protected>
+    <Stack.Protected guard={signedIn && onboarded}>
+      <Stack.Screen name="home" /><Stack.Screen name="explore" /><Stack.Screen name="ask" />
+      <Stack.Screen name="saved" /><Stack.Screen name="profile" /><Stack.Screen name="edit-profile" />
+      <Stack.Screen name="article" /><Stack.Screen name="category/[slug]" /><Stack.Screen name="statistics" />
+      <Stack.Screen name="search" /><Stack.Screen name="notifications" />
+    </Stack.Protected>
+  </Stack>;
+}
+

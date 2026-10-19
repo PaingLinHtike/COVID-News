@@ -36,7 +36,7 @@ export default function ExploreScreen() {
       <SectionTitle title="Trending searches" />
       <View style={styles.tags}>
         {searches.map((search) => (
-          <Pressable key={search} style={({ pressed }) => [styles.tag, pressed && commonStyles.pressed]}>
+          <Pressable key={search} accessibilityRole="button" onPress={() => router.push({ pathname: '/search', params: { q: search } })} style={({ pressed }) => [styles.tag, pressed && commonStyles.pressed]}>
             <AppIcon name="flame" color="#D9470C" size={18} />
             <AppText style={styles.tagText}>{search}</AppText>
           </Pressable>
@@ -70,6 +70,7 @@ export default function ExploreScreen() {
           </View>
         }
       />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/search')}><AppText color={palette.blue}>Browse and search all sample articles</AppText></Pressable>
     </Screen>
   );
 }
@@ -85,3 +86,4 @@ const styles = StyleSheet.create({
   relevance: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   relevanceText: { fontSize: 14 },
 });
+

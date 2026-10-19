@@ -1,10 +1,21 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, commonStyles, palette, Screen } from '@/components/covid-ui';
+import { usePreferences } from '@/context/preferences';
 
 export default function OnboardingScreen() {
+  const { update } = usePreferences();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function finish() {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try { await update((previous) => ({ ...previous, onboardingComplete: true })); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Please retry.'); }
+    finally { setBusy(false); }
+  }
   return (
     <Screen contentStyle={styles.content}>
       <View style={styles.header}>
@@ -12,7 +23,7 @@ export default function OnboardingScreen() {
           <Image source={require('@/assets/images/covid-logo.png')} style={styles.logo} />
           <AppText weight="bold" style={styles.brandName}>COVID-19 News</AppText>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/home')}>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void finish(); }}>
           <AppText weight="semibold" color={palette.muted} style={styles.skip}>Skip</AppText>
         </Pressable>
       </View>
@@ -28,8 +39,9 @@ export default function OnboardingScreen() {
         <View style={styles.dots}><View style={styles.dotActive} /><View style={styles.dot} /><View style={styles.dot} /></View>
       </View>
 
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/home')} style={({ pressed }) => [styles.primaryButton, pressed && commonStyles.pressed]}>
-        <AppText weight="bold" color="white" style={styles.buttonText}>Get Started</AppText>
+      {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
+      <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ busy, disabled: busy }} onPress={() => { void finish(); }} style={({ pressed }) => [styles.primaryButton, pressed && commonStyles.pressed]}>
+        <AppText weight="bold" color="white" style={styles.buttonText}>{busy ? 'Saving…' : 'Get Started'}</AppText>
         <AppText color="white" style={styles.arrow}>→</AppText>
       </Pressable>
     </Screen>
@@ -54,3 +66,4 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 18 },
   arrow: { fontSize: 26, marginLeft: 10 },
 });
+

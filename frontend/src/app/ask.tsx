@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,57 +16,11 @@ import {
 import { AppIcon, AppText, fonts, palette, Screen } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { useProfilePreview } from '@/context/profile-preview';
-import { clearChatSession, sendChatMessage, type ChatSource } from '@/services/chat-api';
+import { clearChatSession, sendChatMessage } from '@/services/chat-api';
+import { newConversationId, useChat, type ChatMessage, type Conversation } from '@/context/chat';
+import { OfflineBanner } from '@/components/status-panel';
 
-type ChatMessage = {
-  id: string;
-  role: 'assistant' | 'user';
-  text: string;
-  sources?: ChatSource[];
-};
-
-type Conversation = {
-  id: string;
-  title: string;
-  preview: string;
-  updatedAt: string;
-  messages: ChatMessage[];
-};
-
-const suggestions = [
-  'Who should get the autumn booster?',
-  'What are common long COVID symptoms?',
-  'How can I reduce my infection risk?',
-];
-
-const initialConversations: Conversation[] = [
-  {
-    id: 'new-chat',
-    title: 'New chat',
-    preview: 'Start a conversation with Ask COVID AI',
-    updatedAt: 'Now',
-    messages: [],
-  },
-  {
-    id: 'booster',
-    title: 'Autumn booster eligibility',
-    preview: 'Who should consider the updated booster?',
-    updatedAt: 'Today',
-    messages: [
-      { id: 'booster-user', role: 'user', text: 'Who should consider the updated booster this autumn?' },
-      { id: 'booster-ai', role: 'assistant', text: 'Eligibility varies by location. Older adults, people at higher clinical risk, and frontline health workers are commonly prioritised. Check your local public-health guidance for the current rules.' },
-    ],
-  },
-  {
-    id: 'long-covid',
-    title: 'Long COVID symptoms',
-    preview: 'Common symptoms and when to seek care',
-    updatedAt: 'Yesterday',
-    messages: [
-      { id: 'long-ai', role: 'assistant', text: 'Long COVID can affect people differently. Fatigue, breathlessness, concentration problems, and changes in smell are commonly reported.' },
-    ],
-  },
-];
+const suggestions = ['What are the symptoms?', 'How can I reduce my infection risk?', 'What does the dataset say about testing?'];
 
 function makeGreeting(firstName: string): ChatMessage {
   return {
@@ -80,12 +34,7 @@ export default function AskScreen() {
   const { topic } = useLocalSearchParams<{ topic?: string }>();
   const { profile } = useProfilePreview();
   const firstName = profile.name.trim().split(/\s+/)[0] || 'there';
-  const [conversations, setConversations] = useState<Conversation[]>(() => initialConversations.map((conversation) => (
-    conversation.id === 'new-chat'
-      ? { ...conversation, messages: [makeGreeting(firstName)] }
-      : conversation
-  )));
-  const [activeId, setActiveId] = useState('new-chat');
+  const { conversations, setConversations, activeId, setActiveId } = useChat();
   const [draft, setDraft] = useState(topic ? `Tell me about ${topic.toLowerCase()}` : '');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -100,8 +49,18 @@ export default function AskScreen() {
   const hasPendingRequest = sendingConversationId !== null;
   const isSending = sendingConversationId === activeConversation?.id;
 
+  const requestRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const alive = useRef(true);
+  const [operationError, setOperationError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; requestRef.current?.abort(); };
+  }, []);
+
   function createNewChat() {
-    const id = `chat-${Date.now()}`;
+    const id = newConversationId();
     const conversation: Conversation = {
       id,
       title: 'New chat',
@@ -121,9 +80,13 @@ export default function AskScreen() {
     setHistoryOpen(false);
   }
 
-  async function sendMessage(value = draft) {
+  async function sendMessage(value = draft, retryId?: string) {
     const message = value.trim();
-    if (!message || !activeConversation || sendingConversationId) return;
+    if (!message || !activeConversation || requestRef.current) return;
+    if (message.length > 2000) { setOperationError('Please keep messages under 2,000 characters.'); return; }
+    setOperationError(null);
+    const controller = new AbortController();
+    requestRef.current = controller;
 
     const conversationId = activeConversation.id;
     const timestamp = Date.now();
@@ -138,14 +101,15 @@ export default function AskScreen() {
         title,
         preview: message,
         updatedAt: 'Now',
-        messages: [...conversation.messages, userMessage],
+        messages: retryId ? conversation.messages.filter((item) => item.id !== retryId) : [...conversation.messages, userMessage],
       };
     }));
     setDraft('');
     setSendingConversationId(conversationId);
 
     try {
-      const response = await sendChatMessage(message, conversationId);
+      const response = await sendChatMessage(message, conversationId, controller.signal);
+      if (!alive.current) throw new Error('The request was interrupted when you left this screen. Please retry.');
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
@@ -163,6 +127,8 @@ export default function AskScreen() {
           : conversation
       )));
     } catch (error) {
+      // The provider survives tab navigation. Keep a retry action for aborted
+      // requests; after logout the provider is unmounted and discards this update.
       const text = error instanceof Error
         ? error.message
         : 'The AI service is unavailable. Please try again.';
@@ -174,12 +140,14 @@ export default function AskScreen() {
                 id: `assistant-error-${Date.now()}`,
                 role: 'assistant',
                 text,
+                retryMessage: message,
               }],
             }
           : conversation
       )));
     } finally {
-      setSendingConversationId(null);
+      requestRef.current = null;
+      if (alive.current) setSendingConversationId(null);
     }
   }
 
@@ -201,17 +169,25 @@ export default function AskScreen() {
   }
 
   function requestDelete(id: string) {
+    if (hasPendingRequest) return;
+    setOperationError(null);
     setDeleteId(id);
     setHistoryOpen(false);
   }
 
-  function confirmDelete() {
-    if (!deleteId) return;
-    const sessionId = deleteId;
+  async function confirmDelete() {
+    if (!deleteId || deleting || hasPendingRequest) return;
+    setDeleting(true); setOperationError(null);
+    try { await clearChatSession(deleteId); }
+    catch (error) {
+      setOperationError(error instanceof Error ? error.message : 'Could not delete conversation. Retry.');
+      setDeleting(false); return;
+    }
+    if (!alive.current) return;
     let remaining = conversations.filter((conversation) => conversation.id !== deleteId);
     if (remaining.length === 0) {
       remaining = [{
-        id: `chat-${Date.now()}`,
+        id: newConversationId(),
         title: 'New chat',
         preview: 'Start a conversation with Ask COVID AI',
         updatedAt: 'Now',
@@ -222,7 +198,7 @@ export default function AskScreen() {
     if (activeId === deleteId) setActiveId(remaining[0].id);
     setDeleteId(null);
     setHistoryOpen(true);
-    void clearChatSession(sessionId).catch(() => undefined);
+    setDeleting(false);
   }
 
   return (
@@ -295,9 +271,13 @@ export default function AskScreen() {
           </View>
         </KeyboardAvoidingView>
       }>
+      <OfflineBanner />
+      {operationError ? <AppText accessibilityRole="alert" color={palette.danger}>{operationError}</AppText> : null}
       <View pointerEvents="none" style={styles.blueGlow} />
       <View pointerEvents="none" style={styles.tealGlow} />
       <ScrollView
+        ref={scrollRef}
+        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.chatContent}>
@@ -309,7 +289,8 @@ export default function AskScreen() {
                 <AppIcon name="sparkle" color={palette.surface} size={24} />
               </View>
               <View style={styles.aiBubble}>
-                <AppText style={styles.message}>{message.text}</AppText>
+                <AppText accessibilityRole={message.retryMessage ? 'alert' : undefined} style={styles.message}>{message.text}</AppText>
+                {message.retryMessage ? <Pressable accessibilityRole="button" disabled={hasPendingRequest} onPress={() => { void sendMessage(message.retryMessage, message.id); }}><AppText weight="bold" color={palette.blue}>Retry message</AppText></Pressable> : null}
                 {message.sources?.length ? (
                   <View style={styles.sourceList}>
                     <AppText weight="bold" color={palette.muted} style={styles.sourceHeading}>Sources</AppText>
@@ -318,7 +299,7 @@ export default function AskScreen() {
                         key={`${source.title}-${index}`}
                         accessibilityRole={source.url ? 'link' : 'text'}
                         disabled={!source.url}
-                        onPress={() => { if (source.url) void Linking.openURL(source.url); }}
+                        onPress={() => { if (source.url) void Linking.openURL(source.url).catch(() => setOperationError('Could not open this source link.')); }}
                         style={({ pressed }) => [styles.sourceItem, pressed && styles.pressed]}>
                         <AppText color={source.url ? palette.blueText : palette.muted} style={styles.sourceText} numberOfLines={2}>
                           [{index + 1}] {source.title}
@@ -336,6 +317,7 @@ export default function AskScreen() {
           ))}
         </View>
 
+        {isSending ? <ActivityIndicator accessibilityLabel="AI is thinking" color={palette.blue} /> : null}
         {activeConversation?.messages.length === 1 ? (
           <ScrollView
             horizontal
@@ -388,7 +370,7 @@ export default function AskScreen() {
                       <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${conversation.title}`} onPress={() => beginRename(conversation)} style={styles.actionButton}>
                         <AppIcon name="edit" color={palette.blue} size={19} />
                       </Pressable>
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${conversation.title}`} onPress={() => requestDelete(conversation.id)} style={styles.actionButton}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${conversation.title}`} disabled={hasPendingRequest} onPress={() => requestDelete(conversation.id)} style={styles.actionButton}>
                         <AppIcon name="trash" color={palette.danger} size={19} />
                       </Pressable>
                     </View>
@@ -427,18 +409,19 @@ export default function AskScreen() {
         </View>
       </Modal>
 
-      <Modal visible={!!deleteId} transparent animationType="fade" onRequestClose={() => setDeleteId(null)}>
+      <Modal visible={!!deleteId} transparent animationType="fade" onRequestClose={() => { if (!deleting) setDeleteId(null); }}>
         <View style={styles.dialogScrim}>
           <View style={styles.dialog}>
             <View style={styles.deleteIcon}><AppIcon name="trash" color={palette.danger} size={25} /></View>
             <AppText weight="extraBold" style={styles.dialogTitle}>Delete conversation?</AppText>
-            <AppText color={palette.muted} style={styles.dialogBody}>This removes the conversation from this device and cannot be undone.</AppText>
+            <AppText color={palette.muted} style={styles.dialogBody}>This clears the conversation here and its server session. This cannot be undone.</AppText>
+            {operationError ? <AppText accessibilityRole="alert" color={palette.danger}>{operationError}</AppText> : null}
             <View style={styles.dialogActions}>
-              <Pressable onPress={() => { setDeleteId(null); setHistoryOpen(true); }} style={styles.secondaryDialogButton}>
+              <Pressable disabled={deleting} onPress={() => { setDeleteId(null); setHistoryOpen(true); }} style={styles.secondaryDialogButton}>
                 <AppText weight="bold">Cancel</AppText>
               </Pressable>
-              <Pressable onPress={confirmDelete} style={styles.deleteButton}>
-                <AppText weight="bold" color="white">Delete</AppText>
+              <Pressable disabled={deleting} onPress={() => { void confirmDelete(); }} style={styles.deleteButton}>
+                <AppText weight="bold" color="white">{deleting ? 'Deleting…' : 'Delete'}</AppText>
               </Pressable>
             </View>
           </View>
@@ -513,3 +496,4 @@ const styles = StyleSheet.create({
   disabledButton: { opacity: 0.45 },
   deleteIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#FDEAEA', alignItems: 'center', justifyContent: 'center' },
 });
+

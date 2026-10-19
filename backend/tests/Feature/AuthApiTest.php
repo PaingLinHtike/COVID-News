@@ -1,0 +1,58 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class AuthApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_registration_requires_confirmation_and_unique_email(): void
+    {
+        $data = ['name' => 'Test', 'email' => 'test@example.com', 'password' => 'Password123'];
+        $this->postJson('/api/auth/register', $data)->assertStatus(422)->assertJsonValidationErrors('password');
+        $data['password_confirmation'] = 'Password123';
+        $this->postJson('/api/auth/register', $data)->assertCreated()->assertJsonStructure(['token', 'user' => ['id', 'email']]);
+        $this->assertTrue(Hash::check('Password123', User::first()->password));
+        $this->postJson('/api/auth/register', $data)->assertStatus(422)->assertJsonValidationErrors('email');
+    }
+
+    public function test_wrong_credentials_do_not_issue_a_token(): void
+    {
+        User::factory()->create(['email' => 'test@example.com', 'password' => Hash::make('Password123')]);
+        $this->postJson('/api/auth/login', ['email' => 'test@example.com', 'password' => 'wrong'])->assertStatus(422);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_login_me_and_logout_revoke_the_token(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('Password123')]);
+        $response = $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'Password123', 'remember' => true])->assertOk();
+        $token = $response->json('token');
+        $this->withToken($token)->getJson('/api/auth/me')->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonMissingPath('user.password');
+        $this->withToken($token)->postJson('/api/auth/logout')->assertOk();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
+    }
+
+    public function test_private_endpoints_reject_guests(): void
+    {
+        $this->getJson('/api/auth/me')->assertUnauthorized();
+        $this->postJson('/api/chat', ['message' => 'Hello', 'session_id' => 'same'])->assertUnauthorized();
+        $this->deleteJson('/api/chat/sessions/same')->assertUnauthorized();
+        $this->patchJson('/api/auth/profile', ['name' => 'No', 'email' => 'no@example.com'])->assertUnauthorized();
+    }
+
+    public function test_short_sessions_expire_after_twelve_hours(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('mobile-session');
+        $token->accessToken->forceFill(['created_at' => now()->subHours(13)])->save();
+        $this->withToken($token->plainTextToken)->getJson('/api/auth/me')->assertUnauthorized();
+    }
+}

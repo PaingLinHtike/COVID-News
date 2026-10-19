@@ -1,37 +1,27 @@
-import { createContext, useContext, useState, type PropsWithChildren } from 'react';
+import { api } from '@/services/api';
+import { parseUser } from '@/services/auth-api';
+import { isRecord } from '@/services/http-client';
+import { useAuth } from './auth';
+import { usePreferences } from './preferences';
 
 export type ProfilePreview = {
-  name: string;
-  email: string;
-  phone: string;
-  region: string;
-  language: string;
-  photoUri: string | null;
-  verified: boolean;
+  name: string; email: string; phone: string; region: string;
+  language: string; photoUri: string | null; verified: boolean;
 };
-
-const initialProfile: ProfilePreview = {
-  name: 'Sarah Mitchell', email: 'sarah.mitchell@example.com', phone: '',
-  region: 'Global', language: 'English', photoUri: null, verified: true,
-};
-
-// Session-only frontend preview. This is not an authentication or account store.
-const ProfileContext = createContext<{
-  profile: ProfilePreview;
-  saveProfile: (profile: ProfilePreview) => void;
-} | null>(null);
-
-export function ProfilePreviewProvider({ children }: PropsWithChildren) {
-  const [profile, saveProfile] = useState(initialProfile);
-  return <ProfileContext.Provider value={{ profile, saveProfile }}>{children}</ProfileContext.Provider>;
-}
 
 export function useProfilePreview() {
-  const context = useContext(ProfileContext);
-  if (!context) throw new Error('ProfilePreviewProvider is required');
-  return context;
+  const { user, updateUser } = useAuth();
+  const { preferences, update } = usePreferences();
+  const profile: ProfilePreview = { ...preferences.profile, name: user?.name ?? '', email: user?.email ?? '', verified: !!user?.email_verified_at };
+  async function saveProfile(next: ProfilePreview) {
+    const value = await api.request('/auth/profile', { method: 'PATCH', body: JSON.stringify({ name: next.name, email: next.email }) });
+    updateUser(parseUser(isRecord(value) ? value.user : null));
+    await update((previous) => ({ ...previous, profile: { phone: next.phone, region: next.region, language: next.language, photoUri: next.photoUri } }));
+  }
+  return { profile, saveProfile };
 }
 
 export function profileInitials(name: string) {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'SM';
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
 }
+

@@ -4,8 +4,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BackButton, FormButton, FormCheckbox, FormField, FormNotice, FormScreen, isEmail } from '@/components/account-form';
 import { AppIcon, AppText, palette } from '@/components/covid-ui';
+import { useAuth } from '@/context/auth';
 
 export default function SignUpScreen() {
+  const { register } = useAuth();
+  const [confirmation, setConfirmation] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,10 +20,14 @@ export default function SignUpScreen() {
   const rules = [password.length >= 8, /\d/.test(password), /[a-z]/.test(password), /[A-Z]/.test(password)];
   const strength = rules.filter(Boolean).length;
 
-  function createAccount() {
+  async function createAccount() {
+    if (loading) return;
     setSubmitted(true);
-    if (!name.trim() || !isEmail(email) || strength < 4 || !agreed) return;
-    router.replace('/onboarding');
+    if (!name.trim() || !isEmail(email) || strength < 4 || !agreed || password !== confirmation) return;
+    setLoading(true); setError(null);
+    try { await register(name, email, password, confirmation); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Registration failed. Please retry.'); }
+    finally { setLoading(false); }
   }
 
   const requirements = [
@@ -31,7 +40,7 @@ export default function SignUpScreen() {
     <FormScreen decoration="signup" top={54}>
       <BackButton onPress={() => router.canGoBack() ? router.back() : router.replace('/sign-in')} />
       <AppText weight="extraBold" style={styles.title}>Create your account</AppText>
-      <AppText color={palette.muted} style={styles.subtitle}>Personalised news and alerts, saved across your devices.</AppText>
+      <AppText color={palette.muted} style={styles.subtitle}>Create an account. Bookmarks and preferences are saved on this device.</AppText>
 
       <View style={styles.fields}>
         <FormField label="Full name" icon="user" placeholder="Your full name" autoComplete="name" autoCapitalize="words" value={name} onChangeText={setName} error={submitted && !name.trim() ? 'Enter your full name.' : undefined} />
@@ -55,7 +64,9 @@ export default function SignUpScreen() {
         </AppText>
       </View>
       {submitted && !agreed ? <AppText color={palette.danger} accessibilityLiveRegion="polite" style={styles.error}>Please agree to the terms to continue.</AppText> : null}
-      <FormButton title="Create account" onPress={createAccount} style={styles.submit} />
+      <FormField label="Confirm password" icon="lock" password autoComplete="new-password" value={confirmation} onChangeText={setConfirmation} editable={!loading} error={submitted && password !== confirmation ? 'Passwords do not match.' : undefined} />
+      {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
+      <FormButton title={loading ? 'Creating account…' : error ? 'Retry create account' : 'Create account'} loading={loading} onPress={() => { void createAccount(); }} style={styles.submit} />
 
       <View style={styles.bottom}>
         <Pressable accessibilityRole="link" onPress={() => router.replace('/sign-in')}>
@@ -83,3 +94,4 @@ const styles = StyleSheet.create({
   bottom: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: 72 },
   signIn: { textAlign: 'center', fontSize: 15, lineHeight: 22 },
 });
+

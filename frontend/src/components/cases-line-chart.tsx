@@ -2,10 +2,13 @@ import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text } from 'react-native-svg';
 
-// Illustrative daily averages in thousands, matching the Statistics sample data.
-const dailyAverages = [61.05, 63, 64, 62.5, 58, 53, 49, 48, 49.5, 52, 54, 53, 49, 44, 41, 40.5, 42, 44.2];
+import { periodSamples, type StatisticsPeriod } from '@/constants/statistics';
 const plot = { left: 32, right: 302, top: 28, bottom: 163 };
 const yFor = (value: number) => plot.top + ((70 - value) / 30) * (plot.bottom - plot.top);
+export function CasesLineChart({ period = '30D' }: { period?: StatisticsPeriod }) {
+const sample = periodSamples[period];
+const dailyAverages = sample.values;
+const latest = dailyAverages[dailyAverages.length - 1];
 const points = dailyAverages.map((value, index) => ({
   x: plot.left + (index / (dailyAverages.length - 1)) * (plot.right - plot.left),
   y: yFor(value),
@@ -19,16 +22,14 @@ const linePath = points.reduce((path, point, index) => {
   return `${path} C ${middleX} ${previous.y}, ${middleX} ${point.y}, ${point.x} ${point.y}`;
 }, '');
 const areaPath = `${linePath} L ${plot.right} ${plot.bottom} L ${plot.left} ${plot.bottom} Z`;
-const latestY = yFor(44.2);
-
-export function CasesLineChart() {
+const latestY = yFor(latest);
   const gradientId = `cases-area-${useId().replace(/:/g, '')}`;
 
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Sample new cases, seven-day average. September 17 to October 17: declining from 61.05 thousand to 44.2 thousand cases per day."
+      accessibilityLabel={`Sample new cases, seven-day average. ${sample.label}: ${dailyAverages[0]} thousand to ${latest} thousand cases per day.`}
       style={styles.chart}>
       <Svg width="100%" height="100%" viewBox="0 0 320 204" preserveAspectRatio="xMidYMid meet">
         <Defs>
@@ -54,13 +55,13 @@ export function CasesLineChart() {
         <Circle cx={plot.right} cy={latestY} r={4.5} fill="#FFFFFF" stroke="#14B8A6" strokeWidth={2.5} />
 
         <Rect x={254} y={latestY - 38} width={58} height={23} rx={8} fill="#55E7D6" />
-        <Text x={283} y={latestY - 22} textAnchor="middle" fontSize={11} fontWeight="700" fill="#142D4E">44.2K</Text>
+        <Text x={283} y={latestY - 22} textAnchor="middle" fontSize={11} fontWeight="700" fill="#142D4E">{latest}K</Text>
 
         {[
-          { label: 'Sep 17', x: plot.left, anchor: 'start' as const },
-          { label: 'Sep 27', x: 122, anchor: 'middle' as const },
-          { label: 'Oct 7', x: 212, anchor: 'middle' as const },
-          { label: 'Oct 17', x: plot.right, anchor: 'end' as const },
+          { label: sample.labels[0], x: plot.left, anchor: 'start' as const },
+          { label: sample.labels[1], x: 122, anchor: 'middle' as const },
+          { label: sample.labels[2], x: 212, anchor: 'middle' as const },
+          { label: sample.labels[3], x: plot.right, anchor: 'end' as const },
         ].map(({ label, x, anchor }) => (
           <Text key={label} x={x} y={190} textAnchor={anchor} fontSize={10} fill="#A5BCD9">{label}</Text>
         ))}
@@ -72,3 +73,4 @@ export function CasesLineChart() {
 const styles = StyleSheet.create({
   chart: { width: '100%', aspectRatio: 320 / 204, marginTop: 8 },
 });
+

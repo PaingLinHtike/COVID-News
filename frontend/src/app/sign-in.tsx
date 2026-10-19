@@ -5,18 +5,27 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FormButton, FormCheckbox, FormField, FormNotice, FormScreen, isEmail } from '@/components/account-form';
 import { AppText, palette } from '@/components/covid-ui';
+import { useAuth } from '@/context/auth';
+import { canRememberSession } from '@/services/session-storage';
 
 export default function SignInScreen() {
+  const { login, notice: sessionNotice } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(canRememberSession);
   const [submitted, setSubmitted] = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
 
-  function signIn() {
+  async function signIn() {
+    if (loading) return;
     setSubmitted(true);
     if (!isEmail(email) || !password) return;
-    router.replace('/onboarding');
+    setError(null); setLoading(true);
+    try { await login(email, password, remember); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Sign-in failed. Please retry.'); }
+    finally { setLoading(false); }
   }
 
   return (
@@ -35,15 +44,16 @@ export default function SignInScreen() {
 
       <View style={styles.options}>
         <View style={styles.remember}>
-          <FormCheckbox label="Keep me signed in" value={remember} onChange={() => setRemember(!remember)} />
-          <AppText color={palette.ink} style={styles.optionText} onPress={() => setRemember(!remember)}>Keep me signed in</AppText>
+          {canRememberSession ? <FormCheckbox label="Keep me signed in" value={remember} onChange={() => setRemember(!remember)} /> : null}
+          <AppText color={palette.ink} style={styles.optionText} onPress={canRememberSession ? () => setRemember(!remember) : undefined}>{canRememberSession ? 'Keep me signed in' : 'Web sessions last until this page closes or reloads.'}</AppText>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setNotice({ title: 'Password recovery', message: 'Password reset emails will be available when account services are connected. No reset email has been sent.' })}>
           <AppText weight="semibold" color={palette.blue} style={styles.optionText}>Forgot password?</AppText>
         </Pressable>
       </View>
 
-      <FormButton title="Sign in" onPress={signIn} style={styles.submit} />
+      {error || sessionNotice ? <AppText accessibilityRole="alert" color={palette.danger}>{error || sessionNotice}</AppText> : null}
+      <FormButton title={loading ? 'Signing in…' : error ? 'Retry sign in' : 'Sign in'} loading={loading} onPress={() => { void signIn(); }} style={styles.submit} />
       <View style={styles.divider}><View style={styles.rule} /><AppText color={palette.muted} style={styles.dividerText}>or continue with</AppText><View style={styles.rule} /></View>
       <View style={styles.socials}>
         {['Apple', 'Google'].map((provider) => <FormButton key={provider} title={provider} secondary style={styles.socialButton} onPress={() => setNotice({ title: `${provider} sign-in`, message: `${provider} authentication is not connected in this frontend preview.` })} />)}
@@ -53,9 +63,7 @@ export default function SignInScreen() {
         <AppText color={palette.muted} style={styles.accountText}>
           New to COVID-19 News? <AppText weight="semibold" color={palette.blue} accessibilityRole="link" onPress={() => router.replace('/sign-up')}>Create account</AppText>
         </AppText>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/onboarding')} style={styles.guest}>
-          <AppText weight="bold" color={palette.muted} style={styles.guestText}>Continue as guest</AppText>
-        </Pressable>
+        <AppText color={palette.muted} style={styles.guestText}>An account is required to access the app.</AppText>
       </View>
       {notice ? <FormNotice {...notice} onClose={() => setNotice(null)} /> : null}
     </FormScreen>
@@ -83,3 +91,4 @@ const styles = StyleSheet.create({
   guest: { alignSelf: 'center', padding: 8, marginTop: 20 },
   guestText: { fontSize: 14, lineHeight: 20 },
 });
+

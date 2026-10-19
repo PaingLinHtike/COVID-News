@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { GradientBackground } from '@/components/gradient-background';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useProfilePreview } from '@/context/profile-preview';
+import { OfflineBanner } from '@/components/status-panel';
 
 import {
   AppIcon,
@@ -31,20 +33,22 @@ const trending = [
 ];
 
 export default function HomeScreen() {
+  const { profile } = useProfilePreview();
   return (
     <Screen activeTab="home">
       <View style={styles.topRow}>
         <View style={{ flex: 1, marginRight: 12 }}>
-          <AppText color={palette.muted} style={styles.date}>Saturday, 17 October</AppText>
-          <AppText weight="extraBold" style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Good evening, Sarah</AppText>
+          <AppText color={palette.muted} style={styles.date}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</AppText>
+          <AppText weight="extraBold" style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Hello, {profile.name.trim().split(/\s+/)[0]}</AppText>
         </View>
-        <Pressable style={styles.notification}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open notifications" onPress={() => router.push('/notifications')} style={styles.notification}>
           <AppIcon name="bell" size={25} />
-          <View style={styles.notificationDot} />
         </Pressable>
       </View>
 
       <SearchField placeholder="Search news, vaccines, variants" controls />
+      <OfflineBanner />
+      <AppText color={palette.muted}>Sample news catalogue — not live reporting.</AppText>
       <TopicRule />
 
       <View style={styles.trendingHeading}><SectionTitle
@@ -122,3 +126,4 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 36, lineHeight: 36 },
   updated: { fontSize: 14 },
 });
+

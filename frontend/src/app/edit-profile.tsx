@@ -13,33 +13,42 @@ export default function EditProfileScreen() {
   const { profile, saveProfile } = useProfilePreview();
   const [draft, setDraft] = useState({ ...profile });
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const verified = profile.verified && draft.email.trim() === profile.email;
   const leave = () => router.canGoBack() ? router.back() : router.replace('/profile');
 
   async function choosePhoto() {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.3, base64: true });
       if (!result.canceled && result.assets[0]) {
-        setDraft((current) => ({ ...current, photoUri: result.assets[0].uri }));
+        const image = result.assets[0];
+        if (!image.base64 || image.base64.length > 1_500_000) { setPhotoError('Choose a smaller image (under 1 MB).'); return; }
+        setDraft((current) => ({ ...current, photoUri: `data:${image.mimeType || 'image/jpeg'};base64,${image.base64}` }));
       }
     } catch {
       setPhotoError('The photo library could not be opened. Please try again.');
     }
   }
 
-  function save() {
+  async function save() {
+    if (saving) return;
     setSubmitted(true);
     if (!draft.name.trim() || !isEmail(draft.email)) return;
-    saveProfile({ ...draft, name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim(), verified });
-    leave();
+    setSaving(true); setSaveError(null);
+    try {
+      await saveProfile({ ...draft, name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim(), verified });
+      leave();
+    } catch (error) { setSaveError(error instanceof Error ? error.message : 'Could not save changes. Please retry.'); }
+    finally { setSaving(false); }
   }
 
   return (
     <FormScreen top={54} inset={20} footer={
       <>
-        <FormButton title="Cancel" secondary onPress={leave} style={styles.cancel} />
-        <FormButton title="Save changes" icon="check" onPress={save} style={styles.save} />
+        <FormButton title="Cancel" secondary disabled={saving} onPress={leave} style={styles.cancel} />
+        <FormButton title="Save changes" icon="check" loading={saving} onPress={() => { void save(); }} style={styles.save} />
       </>
     }>
       <View style={styles.header}>
@@ -61,6 +70,8 @@ export default function EditProfileScreen() {
       </View>
 
       <AppText weight="bold" color={palette.muted} style={styles.sectionLabel}>PERSONAL INFORMATION</AppText>
+      {saveError ? <AppText accessibilityRole="alert" color={palette.danger}>{saveError}</AppText> : null}
+      <AppText color={palette.muted}>Name and email update your account. Photo, phone, region and language preferences stay on this device. Language selection does not translate this preview.</AppText>
       <View style={styles.fields}>
         <FormField label="Full name" icon="user" value={draft.name} onChangeText={(name) => setDraft((current) => ({ ...current, name }))} autoComplete="name" autoCapitalize="words" error={submitted && !draft.name.trim() ? 'Enter your full name.' : undefined} />
         <FormField label="Email" icon="mail" value={draft.email} onChangeText={(email) => setDraft((current) => ({ ...current, email }))} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={submitted && !isEmail(draft.email) ? 'Enter a valid email address.' : undefined} note={verified ? <View style={styles.verified}><AppIcon name="check" color={palette.tealText} size={15} /><AppText weight="bold" color={palette.tealText} style={styles.note}>Verified</AppText></View> : undefined} />
@@ -91,3 +102,4 @@ const styles = StyleSheet.create({
   cancel: { flex: 1 },
   save: { flex: 2 },
 });
+

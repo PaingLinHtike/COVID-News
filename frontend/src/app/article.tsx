@@ -1,14 +1,57 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import * as Linking from 'expo-linking';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon, AppText, commonStyles, palette, Screen, Thumbnail } from '@/components/covid-ui';
 import { categories } from '@/constants/categories';
 import { GradientBackground } from '@/components/gradient-background';
+import { resolveArticle, type Article } from '@/constants/articles';
+import { StatusPanel } from '@/components/status-panel';
+import { usePreferences } from '@/context/preferences';
+import { FormButton } from '@/components/account-form';
 
 export default function ArticleScreen() {
-  const params = useLocalSearchParams<{ category?: string; title?: string }>();
-  const category = categories[params.category ?? 'vaccines'] ?? categories.vaccines;
+  const params = useLocalSearchParams<{ id?: string; category?: string; title?: string }>();
+  const article = resolveArticle(params.id, params.category, params.title);
+  if (!article) return <Screen><StatusPanel title="Article not found" message="This sample article is no longer available." action="Explore articles" onAction={() => router.replace('/explore')} /></Screen>;
+  return <ArticleContent article={article} />;
+}
+
+function ArticleContent({ article }: { article: Article }) {
+  const category = categories[article.slug];
+  const { preferences, update } = usePreferences();
+  const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const saved = !!preferences.saved[article.id];
+  async function bookmark() {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      await update((previous) => {
+        const next = { ...previous.saved };
+        if (next[article.id]) delete next[article.id]; else next[article.id] = Date.now();
+        return { ...previous, saved: next };
+      });
+      setMenu(false);
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not update bookmark. Please retry.'); }
+    finally { setBusy(false); }
+  }
+  async function share() {
+    setError(null);
+    const url = Linking.createURL('/article', { queryParams: { id: article.id } });
+    try {
+      if (Platform.OS === 'web') {
+        if (!navigator.share) { setError('Sharing is unavailable in this browser. Copy the article address from your browser.'); return; }
+        await navigator.share({ title: article.title, text: 'Sample article from COVID-19 News', url });
+      } else await Share.share({ message: `${article.title} (sample article)\n${url}` });
+      setMenu(false);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) setError('Unable to open sharing. Please try again.');
+    }
+  }
   const isVaccine = category === categories.vaccines;
   const insets = useSafeAreaInsets();
   return (
@@ -17,8 +60,8 @@ export default function ArticleScreen() {
       contentStyle={styles.screenContent}
       footer={
         <View style={styles.footerRow}>
-          <Pressable style={styles.footerSquare}><AppIcon name="bookmark" /></Pressable>
-          <Pressable style={styles.footerSquare}><AppIcon name="share" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove bookmark' : 'Save article'} accessibilityState={{ selected: saved, disabled: busy }} disabled={busy} onPress={() => { void bookmark(); }} style={styles.footerSquare}><AppIcon name="bookmark" filled={saved} color={saved ? palette.blue : palette.navy} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => { void share(); }} style={styles.footerSquare}><AppIcon name="share" /></Pressable>
           <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: category.title } })} style={styles.askButton}>
             <GradientBackground colors={['#2563EB', '#0F9A95']} radius={17} />
             <AppIcon name="sparkle" color={palette.surface} size={21} />
@@ -31,12 +74,14 @@ export default function ArticleScreen() {
         <Pressable accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/home')} style={[styles.heroButton, { left: 16, top: Math.max(54, insets.top + 10) }]}>
           <AppIcon name="chevronLeft" size={27} />
         </Pressable>
-        <Pressable style={[styles.heroButton, styles.moreButton, { top: Math.max(54, insets.top + 10) }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Article menu" onPress={() => setMenu(true)} style={[styles.heroButton, styles.moreButton, { top: Math.max(54, insets.top + 10) }]}>
           <AppIcon name="more" size={27} />
         </Pressable>
       </View>
 
       <View style={styles.articleBody}>
+        <AppText color={palette.muted}>Sample article — not live news or medical guidance.</AppText>
+        {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
         <View style={styles.metaRow}>
           <View style={styles.categoryPill}><AppText weight="bold" color={palette.blueText} style={styles.category}>{category.title.toUpperCase()}</AppText></View>
           <AppIcon name="clock" size={18} color={palette.muted} />
@@ -44,7 +89,7 @@ export default function ArticleScreen() {
         </View>
 
         <AppText weight="extraBold" style={styles.headline}>
-          {params.title ?? category.headline}
+          {article.title}
         </AppText>
 
         <View style={styles.authorCard}>
@@ -52,10 +97,6 @@ export default function ArticleScreen() {
           <View style={styles.authorCopy}>
             <AppText weight="bold" style={styles.authorName}>{isVaccine ? 'By Dr. Priya Nair' : 'COVID-19 News team'}</AppText>
             <AppText color={palette.muted} style={styles.authorMeta}>{category.source} · {category.date}</AppText>
-          </View>
-          <View style={styles.verified}>
-            <AppIcon name="shield" color={palette.tealText} size={18} />
-            <AppText weight="semibold" color={palette.tealText} style={styles.verifiedText}>Verified</AppText>
           </View>
         </View>
 
@@ -75,6 +116,17 @@ export default function ArticleScreen() {
           </View>
         </View>
       </View>
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#142D4E66' }}>
+          <View style={{ backgroundColor: 'white', padding: 24, borderRadius: 20, gap: 16 }}>
+            <AppText weight="bold">Article actions</AppText>
+            {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
+            <FormButton title={saved ? 'Remove bookmark' : 'Save article'} loading={busy} onPress={() => { void bookmark(); }} />
+            <FormButton title="Share article" secondary onPress={() => { void share(); }} />
+            <FormButton title="Close" secondary onPress={() => setMenu(false)} />
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -111,3 +163,4 @@ const styles = StyleSheet.create({
   askButton: { flex: 1, height: 52, borderRadius: 17, backgroundColor: palette.blue, experimental_backgroundImage: 'linear-gradient(110deg, #2563EB, #0F9A95)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   askText: { fontSize: 16 },
 });
+

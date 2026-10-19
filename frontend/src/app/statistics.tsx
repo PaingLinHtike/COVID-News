@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText, commonStyles, palette, Screen, TopicRule } from '@/components/covid-ui';
 import { CasesLineChart } from '@/components/cases-line-chart';
 import { GradientBackground } from '@/components/gradient-background';
+import { periodSamples, type StatisticsPeriod } from '@/constants/statistics';
 
 const summary = [
   { label: 'Total cases', value: '704.1M', color: palette.navy },
@@ -12,6 +14,10 @@ const summary = [
 ];
 
 export default function StatisticsScreen() {
+  const [period, setPeriod] = useState<StatisticsPeriod>('30D');
+  const sample = periodSamples[period];
+  const latest = sample.values[sample.values.length - 1];
+  const change = ((latest - sample.values[0]) / sample.values[0] * 100).toFixed(1);
   return (
     <Screen activeTab="explore">
       <View style={styles.header}>
@@ -28,10 +34,10 @@ export default function StatisticsScreen() {
       <TopicRule />
 
       <View style={styles.periods}>
-        {['7D', '30D', '90D', '1Y'].map((period) => (
-          <View key={period} style={[styles.period, period === '30D' && styles.periodActive]}>
-            <AppText weight="bold" color={period === '30D' ? palette.navy : palette.muted} style={styles.periodText}>{period}</AppText>
-          </View>
+        {(Object.keys(periodSamples) as StatisticsPeriod[]).map((item) => (
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: item === period }} accessibilityLabel={`${item} sample statistics`} onPress={() => setPeriod(item)} key={item} style={[styles.period, item === period && styles.periodActive]}>
+            <AppText weight="bold" color={item === period ? palette.navy : palette.muted} style={styles.periodText}>{item}</AppText>
+          </Pressable>
         ))}
       </View>
 
@@ -41,14 +47,14 @@ export default function StatisticsScreen() {
         <View style={styles.chartHeading}>
           <View>
             <View style={styles.valueRow}>
-              <AppText weight="extraBold" color={palette.surface} style={styles.bigValue}>44.2K</AppText>
+              <AppText weight="extraBold" color={palette.surface} style={styles.bigValue}>{latest}K</AppText>
               <AppText color="#C6D7F2" style={styles.perDay}>per day</AppText>
             </View>
           </View>
-          <View style={styles.downPill}><AppText weight="bold" color="#55E7D6">↘ −27.6%</AppText></View>
+          <View style={styles.downPill}><AppText weight="bold" color="#55E7D6">{Number(change) < 0 ? '↘' : '↗'} {change}%</AppText></View>
         </View>
-        <AppText color="#C6D7F2" style={styles.range}>Global · Last 30 days</AppText>
-        <CasesLineChart />
+        <AppText color="#C6D7F2" style={styles.range}>Global · {sample.label} · Sample ending Oct 17, 2026</AppText>
+        <CasesLineChart period={period} />
       </View>
 
       <View style={styles.summaryRow}>
@@ -119,3 +125,4 @@ const styles = StyleSheet.create({
   legendLabel: { flex: 1, fontSize: 13 },
   legendValue: { fontSize: 14 },
 });
+

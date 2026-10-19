@@ -3,10 +3,14 @@
 A Retrieval-Augmented Generation (RAG) chatbot built with React Native,
 Laravel, FastAPI, ChromaDB, Sentence Transformers, and DeepSeek.
 
+Authentication now uses Laravel Sanctum rather than simulated sign-in. See
+[frontend foundation setup](frontend/FOUNDATION.md) for database requirements,
+the Windows server workaround, session rules and the device test checklist.
+
 ## Application flow
 
 ```text
-React Native frontend -> Laravel REST API -> FastAPI -> RAG chatbot
+React Native frontend -> authenticated Laravel REST API -> internal FastAPI -> RAG chatbot
 ```
 
 - `frontend/` contains the Expo/React Native application.
@@ -38,8 +42,13 @@ cd backend
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
+php artisan migrate
 php artisan serve --host=127.0.0.1 --port=9000
 ```
+
+The copy/key commands above are for a new installation only: preserve an existing
+`.env` and `APP_KEY`. Configure a database before migrations and back up important
+data. For physical-phone access, bind Laravel to `0.0.0.0` on your trusted LAN.
 
 Laravel uses this setting to reach FastAPI:
 
@@ -65,9 +74,20 @@ Laravel endpoints used by the frontend:
 
 ```text
 GET    /api/health
+POST   /api/auth/register
+POST   /api/auth/login
+GET    /api/auth/me
+PATCH  /api/auth/profile
+POST   /api/auth/logout
 POST   /api/chat
 DELETE /api/chat/sessions/{sessionId}
 ```
+
+Only health, registration and login are public. All other Laravel endpoints above
+require `Authorization: Bearer <token>`. Registration accepts `name`, `email`,
+`password`, `password_confirmation` and optional boolean `remember`; login accepts
+`email`, `password` and optional boolean `remember`. Successful authentication
+returns `{ "user": { ... }, "token": "..." }`.
 
 FastAPI internal endpoints used by Laravel:
 
@@ -81,6 +101,19 @@ DELETE /api/chat/sessions/{sessionId}
 
 ```bash
 pytest tests/test_api.py
-cd backend && php artisan test --filter=ChatApiTest
-cd frontend && npm run lint
+```
+
+From `backend` (requires PHP dependencies and PDO SQLite):
+
+```bash
+php artisan test --filter=AuthApiTest
+php artisan test --filter=ChatApiTest
+```
+
+From `frontend`:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
 ```
