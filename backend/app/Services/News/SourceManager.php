@@ -16,7 +16,9 @@ class SourceManager
             'feed_format' => ['required',Rule::in(['rss','atom','api'])],
             'source_type' => ['required',Rule::in(['publisher','health_agency','research','dataset'])],
             'is_active' => ['required','boolean'], 'license_notes' => ['nullable','string','max:5000'],
+            'fetch_full_content' => ['sometimes','boolean'],
         ])->validate();
+        if (!$source && !array_key_exists('fetch_full_content', $data)) $data['fetch_full_content'] = false;
         $data['website_url'] = SafeFeedClient::canonical($data['website_url']);
         $data['domain'] = parse_url($data['website_url'], PHP_URL_HOST);
         if (!empty($data['feed_url'])) $data['feed_url'] = SafeFeedClient::canonical($data['feed_url']);

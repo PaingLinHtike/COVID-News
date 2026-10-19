@@ -52,11 +52,11 @@ class TelegramWebhookController extends Controller
     {
         $parts=preg_split('/\s+/',trim($text),2); $command=explode('@',$parts[0])[0]; $args=$parts[1] ?? '';
         if (in_array($command,['/start','/help'],true)) return
-            "/sources [page]\n/addsource {JSON source}\n/editsource ID {JSON changes}\n/enablesource ID\n/disablesource ID\n/pending [page]\n/stats\n\nSource JSON: name, slug, website_url, feed_url, feed_format (rss/atom/api), source_type, is_active. See backend/NEWS.md for examples.";
+            "/sources [page]\n/addsource {JSON source}\n/editsource ID {JSON changes}\n/enablesource ID\n/disablesource ID\n/pending [page]\n/stats\n\nSource JSON: name, slug, website_url, feed_url, feed_format (rss/atom/api), source_type, is_active, fetch_full_content. Full content is opt-in and only works for article URLs on the configured source domain.";
         if ($command==='/sources') {
             $page=max(1,(int)$args);
             $sources=NewsSource::orderBy('id')->skip(($page-1)*10)->take(10)->get();
-            return "Sources, page $page\n".$sources->map(fn($s)=>$s->id.' '.$s->name.' ('.($s->is_active ? 'enabled' : 'disabled').')')->implode("\n");
+            return "Sources, page $page\n".$sources->map(fn($s)=>$s->id.' '.$s->name.' ('.($s->is_active ? 'enabled' : 'disabled').', '.($s->fetch_full_content ? 'full text' : 'feed summary').')')->implode("\n");
         }
         if (in_array($command,['/addsource','/editsource','/enablesource','/disablesource'],true)) {
             $source=null;
@@ -71,7 +71,7 @@ class TelegramWebhookController extends Controller
             }
             if (!is_array($input)) return 'Source must be a JSON object.';
             $saved=app(SourceManager::class)->save($input,$admin,$source);
-            return 'Saved source '.$saved->id.': '.$saved->name.' ('.($saved->is_active ? 'enabled' : 'disabled').').';
+            return 'Saved source '.$saved->id.': '.$saved->name.' ('.($saved->is_active ? 'enabled' : 'disabled').', '.($saved->fetch_full_content ? 'full text' : 'feed summary').').';
         }
         if ($command==='/pending') {
             $page=max(1,(int)$args);

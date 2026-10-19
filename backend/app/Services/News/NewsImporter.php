@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class NewsImporter
 {
-    public function run(NewsSource $source): array
+    public function run(NewsSource $source, ?ArticleContentExtractor $extractor = null): array
     {
         $id = (string)Str::uuid();
         $counts = ['items_seen'=>0,'items_created'=>0,'items_skipped'=>0,'items_failed'=>0];
@@ -24,13 +24,29 @@ class NewsImporter
                     $data = $parser->normalize($item);
                     $text = mb_strtolower($data['title'].' '.$data['summary'].' '.$data['content']);
                     if (!collect(config('news.keywords'))->contains(fn ($word) => str_contains($text, $word))) { $counts['items_skipped']++; continue; }
-                    $created = DB::transaction(function () use ($source, $data, $id) {
+                    $contentFetchedAt = null;
+                    $contentFetchError = null;
+                    if ($source->fetch_full_content) {
+                        try {
+                            $fullContent = ($extractor ?: app(ArticleContentExtractor::class))->extract($source, $data['canonical_url']);
+                            if (mb_strlen($fullContent) > mb_strlen((string) $data['content'])) {
+                                $item['content'] = $fullContent;
+                                $data = $parser->normalize($item);
+                            }
+                            $contentFetchedAt = now();
+                        } catch (\Throwable $e) {
+                            // A page extraction failure must not discard an otherwise valid feed candidate.
+                            $contentFetchError = mb_substr($e->getMessage(), 0, 1000);
+                        }
+                    }
+                    $created = DB::transaction(function () use ($source, $data, $id, $contentFetchedAt, $contentFetchError) {
                         $locked = NewsSource::lockForUpdate()->findOrFail($source->id);
                         if (!$locked->is_active || $locked->feed_url !== $source->feed_url || $locked->feed_format !== $source->feed_format) return false;
                         // Serialize URL revisions across sources too; unique DB key is the final race guard.
                         if (NewsCandidate::where('url_hash',$data['url_hash'])->where('content_hash',$data['content_hash'])->exists()) return false;
                         NewsCandidate::where('url_hash',$data['url_hash'])->where('status','pending')->update(['status'=>'superseded','updated_at'=>now()]);
-                        $candidate = NewsCandidate::create($data + ['id'=>(string)Str::uuid(),'source_id'=>$source->id,'ingestion_run_id'=>$id,'fetched_at'=>now(),'status'=>'pending']);
+                        $candidate = NewsCandidate::create($data + ['id'=>(string)Str::uuid(),'source_id'=>$source->id,'ingestion_run_id'=>$id,
+                            'fetched_at'=>now(),'content_fetched_at'=>$contentFetchedAt,'content_fetch_error'=>$contentFetchError,'status'=>'pending']);
                         NewsTask::enqueue('preview', $candidate->id);
                         return true;
                     });

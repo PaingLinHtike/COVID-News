@@ -10,4 +10,6 @@ return [
     'keywords' => ['covid', 'coronavirus', 'sars-cov-2', 'long covid'],
     'max_feed_bytes' => 5 * 1024 * 1024,
     'max_items' => 100,
+    'min_full_content_chars' => 400,
+    'max_article_chars' => 100000,
 ];

@@ -2,7 +2,7 @@
 namespace Tests\Feature;
 
 use App\Models\{Article, NewsCandidate, NewsSource, TelegramAdmin, User};
-use App\Services\News\{ArticleApproval, FeedParser, NewsImporter, SafeFeedClient};
+use App\Services\News\{ArticleApproval, ArticleContentExtractor, FeedParser, NewsImporter, SafeFeedClient};
 use Database\Seeders\NewsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +59,41 @@ class NewsApiTest extends TestCase
         $this->assertDatabaseCount('articles',0);
         $this->assertDatabaseCount('news_candidates',2);
         $this->assertDatabaseCount('jobs',2);
+    }
+    public function test_opt_in_full_article_content_is_stored_without_blocking_feed_imports(): void
+    {
+        $this->source->update(['fetch_full_content'=>true]);
+        $body=['articles'=>[['title'=>'COVID vaccine update','url'=>'https://example.org/full-story','summary'=>'Short COVID vaccine summary.']]];
+        $client=$this->mock(SafeFeedClient::class);
+        $client->shouldReceive('get')->once()->andReturn(json_encode($body));
+        $extractor=\Mockery::mock(ArticleContentExtractor::class);
+        $full='Complete source article paragraph. '.str_repeat('This is verified source text about the COVID vaccine update. ',12);
+        $extractor->shouldReceive('extract')->once()->with(\Mockery::type(NewsSource::class),'https://example.org/full-story')->andReturn($full);
+
+        $result=app(NewsImporter::class)->run($this->source,$extractor);
+
+        $this->assertEquals(1,$result['items_created']);
+        $candidate=NewsCandidate::first();
+        $this->assertEquals($full,$candidate->content);
+        $this->assertNotNull($candidate->content_fetched_at);
+        $this->assertNull($candidate->content_fetch_error);
+    }
+    public function test_full_article_failure_keeps_the_valid_feed_summary(): void
+    {
+        $this->source->update(['fetch_full_content'=>true]);
+        $body=['articles'=>[['title'=>'COVID treatment update','url'=>'https://example.org/summary-only','summary'=>'Usable COVID treatment summary.']]];
+        $client=$this->mock(SafeFeedClient::class);
+        $client->shouldReceive('get')->once()->andReturn(json_encode($body));
+        $extractor=\Mockery::mock(ArticleContentExtractor::class);
+        $extractor->shouldReceive('extract')->once()->andThrow(new \RuntimeException('No readable article body.'));
+
+        $result=app(NewsImporter::class)->run($this->source,$extractor);
+
+        $this->assertEquals(1,$result['items_created']);
+        $candidate=NewsCandidate::first();
+        $this->assertEquals('Usable COVID treatment summary.',$candidate->summary);
+        $this->assertNull($candidate->content);
+        $this->assertEquals('No readable article body.',$candidate->content_fetch_error);
     }
     public function test_webhook_verifies_secret_sender_and_duplicate_callbacks(): void
     {
@@ -119,8 +154,9 @@ class NewsApiTest extends TestCase
         $user=User::factory()->create();
         $this->admin->update(['laravel_user_id'=>$user->id]);
         $this->withToken($user->createToken('mobile-session')->plainTextToken);
-        $this->patchJson('/api/admin/news/sources/'.$this->source->id,['is_active'=>false])->assertOk();
+        $this->patchJson('/api/admin/news/sources/'.$this->source->id,['is_active'=>false,'fetch_full_content'=>true])->assertOk();
         $this->assertFalse($this->source->fresh()->is_active);
+        $this->assertTrue($this->source->fresh()->fetch_full_content);
         $this->assertDatabaseCount('news_source_changes',1);
         $this->patchJson('/api/admin/news/sources/'.$this->source->id,['feed_url'=>'http://localhost/private','is_active'=>true])->assertStatus(422);
         $this->assertFalse($this->source->fresh()->is_active);

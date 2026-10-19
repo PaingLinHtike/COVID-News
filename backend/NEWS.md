@@ -113,7 +113,7 @@ No live feeds are enabled automatically. Supply a verified HTTPS RSS/Atom feed o
 Example Telegram command with a deliberately fictional URL (replace it before enabling):
 
 ```text
-/addsource {"name":"Example Publisher","slug":"example-publisher","website_url":"https://example.net/","feed_url":"https://example.net/feed.xml","feed_format":"rss","source_type":"publisher","is_active":false,"license_notes":"Verify permitted usage before enabling"}
+/addsource {"name":"Example Publisher","slug":"example-publisher","website_url":"https://example.net/","feed_url":"https://example.net/feed.xml","feed_format":"rss","source_type":"publisher","is_active":false,"fetch_full_content":false,"license_notes":"Verify permitted usage before enabling"}
 /sources
 /editsource 1 {"feed_url":"https://YOUR_PUBLISHER/REAL_FEED"}
 /enablesource 1
@@ -125,7 +125,21 @@ Use the actual returned source ID. The importer accepts `rss`, `atom`, or `api`.
 {"articles":[{"title":"COVID-19 news title","url":"https://example.org/news/1","summary":"Publisher-provided summary","content":"Optional licensed full text","published_at":"2026-10-19T00:00:00Z","author":"Optional author","image_url":"https://example.org/image.jpg"}]}
 ```
 
-Title, URL, and either summary or content are required. Unknown publication dates remain null. RSS/Atom imports preserve available plain-text summaries/content; this importer does not scrape linked pages for missing full text. The frontend links to the original article. Automatic filtering currently uses English COVID-related keywords; add reviewed language rules before enabling feeds in other languages.
+Title, URL, and either summary or content are required. Unknown publication dates remain null. RSS/Atom imports preserve available plain-text summaries/content. By default, the importer does not retrieve linked article pages; the optional per-source setting below enables it explicitly. The frontend always links to the original article. Automatic filtering currently uses English COVID-related keywords; add reviewed language rules before enabling feeds in other languages.
+
+### Optional full-article text
+
+RSS feeds often contain only a short description. For a source whose permissions you have reviewed, enable the opt-in article extractor:
+
+```text
+/editsource 1 {"fetch_full_content":true}
+```
+
+Replace `1` with the source ID from `/sources`, then run `php artisan news:fetch --source=1`. The importer fetches full text only for COVID-matching feed items and only when the article URL is on the configured source domain or one of its subdomains. It extracts readable headings, paragraphs, and list items from the page's article/main region, strips navigation and scripts, and stores up to 100,000 characters. The Telegram preview says when full text was captured.
+
+Extraction is best effort because publisher HTML can change. If extraction fails, the candidate is still created with the feed summary and records `content_fetch_error` for administrators. It never invents or AI-expands medical content. Disable it with `/editsource 1 {"fetch_full_content":false}`. Do not enable full-text collection unless the source's access and reuse terms permit it.
+
+Turning it on can create a new candidate revision for an article previously imported with only a summary, because the fuller body changes the content hash. Approve the new revision to replace the published body and refresh its RAG vectors.
 
 Import once without waiting for the scheduler:
 

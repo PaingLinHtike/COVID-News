@@ -47,7 +47,9 @@ class NewsTask implements ShouldQueue
             $data=['chat_id'=>$candidate->telegram_chat_id ?: config('news.admin_chat_id'),
                 'text'=>mb_substr($candidate->title,0,500)."\nSource: ".$candidate->source->name.
                     "\nDate: ".($candidate->source_published_at ? $candidate->source_published_at->toDateString() : 'Unknown').
-                    "\n\n".mb_substr($candidate->summary ?: $candidate->content,0,1600).
+                    "\n\n".mb_substr($candidate->content_fetched_at ? $candidate->content : ($candidate->summary ?: $candidate->content),0,1600).
+                    ($candidate->content_fetched_at ? "\n\nFull article text captured for review." : '').
+                    ($candidate->content_fetch_error ? "\n\nFull text unavailable; this preview will publish the feed summary." : '').
                     "\n\n".$candidate->canonical_url."\nStatus: ".$candidate->status,
                 'reply_markup'=>['inline_keyboard'=>$buttons], 'disable_web_page_preview'=>true];
             if ($candidate->telegram_message_id) $data['message_id']=$candidate->telegram_message_id;

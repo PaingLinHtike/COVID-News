@@ -101,18 +101,21 @@ Stores publishers and data-feed configuration.
 | `source_type` | `VARCHAR(30)` | No | `publisher`, `health_agency`, `research`, or `dataset` | Source classification |
 | `license_notes` | `TEXT` | Yes |  | Usage and attribution notes |
 | `is_active` | `BOOLEAN` | No | Default `true` | Whether ingestion is enabled |
+| `fetch_full_content` | `BOOLEAN` | No | Default `false` | Opt in to safe full-page text extraction for this reviewed source |
 | `last_fetched_at` | `TIMESTAMPTZ` | Yes |  | Last fetch attempt |
 | `created_at` | `TIMESTAMPTZ` | No |  | Creation time |
 | `updated_at` | `TIMESTAMPTZ` | No |  | Last update time |
 
 ### Example rows
 
-| id | name | slug | domain | feed_format | feed_url | is_active |
-| ---: | --- | --- | --- | --- | --- | --- |
-| 1 | Example Health Agency | example-health-agency | example.org | rss | `https://example.org/covid-news.xml` | true |
-| 2 | Example Publisher | example-publisher | example.net | rss | `https://example.net/feed.xml` | false |
+| id | name | slug | domain | feed_format | feed_url | is_active | fetch_full_content |
+| ---: | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Example Health Agency | example-health-agency | example.org | rss | `https://example.org/covid-news.xml` | true | true |
+| 2 | Example Publisher | example-publisher | example.net | rss | `https://example.net/feed.xml` | false | false |
 
 These are illustrative configuration rows. Verify a real source's URL, feed format, access rules, attribution rights, and article fields before enabling it. An administrator can change `name`, `feed_url`, and `is_active` through the admin API or Telegram bot without editing PHP code.
+
+`fetch_full_content` remains disabled unless an administrator explicitly enables it after reviewing the publisher's permissions. When enabled, Laravel may retrieve longer text only from the configured source domain; extraction failure falls back to the feed summary and is recorded on the candidate.
 
 ## 5.2 `categories`
 
@@ -159,6 +162,8 @@ Stores imported items awaiting a human decision; candidates are never exposed th
 | `image_url` | `TEXT` | Yes |  | Article image URL |
 | `source_published_at` | `TIMESTAMPTZ` | Yes |  | Original date; do not invent one |
 | `fetched_at` | `TIMESTAMPTZ` | No |  | Import time |
+| `content_fetched_at` | `TIMESTAMPTZ` | Yes | Set after successful full-page extraction | When a longer source body was captured |
+| `content_fetch_error` | `TEXT` | Yes | Safe diagnostic text | Why this candidate fell back to its feed summary |
 | `content_hash` | `CHAR(64)` | No |  | Changed-content detection |
 | `status` | `VARCHAR(20)` | No | `pending`, `approved`, or `rejected`; default `pending` | Review state |
 | `published_article_id` | `UUID` | Yes | Unique FK to `articles.id` after approval | Published result |
