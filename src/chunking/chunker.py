@@ -24,7 +24,7 @@ def load_chunking_config():
 # CHUNK DOCUMENTS
 # ==================================
 
-def chunk_documents(documents, tokenizer):
+def chunk_documents(documents, tokenizer, *, document_prefix="", model_max_tokens=None):
 
     # Load settings from YAML
     config = load_chunking_config()
@@ -37,6 +37,12 @@ def chunk_documents(documents, tokenizer):
 
     if not isinstance(overlap_tokens, int) or overlap_tokens < 0:
         raise ValueError("chunk_overlap must be a non-negative integer")
+
+    if model_max_tokens is not None:
+        prefix_size = len(tokenizer.encode(document_prefix, add_special_tokens=False))
+        max_tokens = min(max_tokens, int(model_max_tokens) - prefix_size - 8)
+        if max_tokens <= 20:
+            raise ValueError("Embedding model has insufficient token capacity")
 
     # Count tokens including special tokens
     def count_tokens(text):
@@ -118,6 +124,8 @@ def chunk_documents(documents, tokenizer):
             content = prefix + part
 
             # Verify maximum token limit
+            if model_max_tokens is not None and count_tokens(document_prefix + content) > model_max_tokens:
+                raise ValueError("Chunk plus document prefix exceeds the embedding model token limit")
             if count_tokens(content) > max_tokens:
                 raise ValueError(
                     f"Chunk exceeds token budget: "

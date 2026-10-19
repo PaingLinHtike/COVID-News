@@ -21,7 +21,7 @@ class SourceResponse(BaseModel):
     relevance_score: Optional[float] = None
     article_id: Optional[str] = None
     knowledge_entry_id: Optional[str] = None
-    record_type: Optional[Literal["article", "knowledge_entry"]] = None
+    record_type: Optional[Literal["article", "knowledge_entry", "csv_qa"]] = None
     record_id: Optional[str] = None
     published_at: Optional[str] = None
     historical: bool = False

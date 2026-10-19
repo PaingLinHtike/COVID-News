@@ -82,6 +82,8 @@ class VectorRetriever:
             ) from error
 
         device = resolve_device(self.embedding_config["device"])
+        from src.vectorstore.chroma_store import check_collection_contract
+        check_collection_contract(self.collection, self.embedding_config)
         self.model = SentenceTransformer(model_name, device=device)
 
     def retrieve(self, query, metadata_filter=None):
@@ -145,7 +147,7 @@ class VectorRetriever:
             if relevance_score < threshold:
                 continue
             metadata = metadata or {}
-            if metadata.get("record_type") not in {"article", "knowledge_entry"}:
+            if metadata.get("record_type") not in {"article", "knowledge_entry", "csv_qa"}:
                 continue
             if self._is_expired(metadata.get("valid_until")):
                 continue
@@ -210,16 +212,21 @@ def retrieve_documents(query, metadata_filter=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Search the Chroma vector database")
+    parser.add_argument("--dataset-id", help="Restrict a CSV smoke test to one dataset")
     parser.add_argument("query", nargs="+", help="Question to retrieve context for")
     args = parser.parse_args()
 
     query = " ".join(args.query)
-    documents = retrieve_documents(query)
+    metadata_filter = {"dataset_id": args.dataset_id} if args.dataset_id else None
+    documents = retrieve_documents(query, metadata_filter=metadata_filter)
 
     print(f"Retrieved {len(documents)} documents for: {query}")
     for index, document in enumerate(documents, start=1):
         score = document.metadata["relevance_score"]
         print(f"\n[{index}] Score: {score:.4f}")
+        print(f"Source: {document.metadata.get('title') or document.metadata.get('source')}")
+        print(f"Dataset: {document.metadata.get('dataset_id', 'PostgreSQL-managed')}; "
+              f"published: {document.metadata.get('published_at') or 'unknown'}")
         print(document.page_content)
 
 

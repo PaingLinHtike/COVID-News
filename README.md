@@ -35,6 +35,11 @@ python -m uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
 Set `DEEPSEEK_API_KEY` in the root `.env` file. The Chroma collection configured
 in `config/embedding_config.yaml` must also exist before sending chat requests.
 
+For the existing `process_v1.csv` plus `historical_qa.csv`, follow
+[CSV RAG setup](docs/RAG_CSV_SETUP.md). It covers validation, preservation of
+existing vectors, historical review, indexing both files, and retrieval tests.
+The Python loader now reads prepared CSVs without rewriting them from raw data.
+
 ### 2. Laravel API
 
 ```bash

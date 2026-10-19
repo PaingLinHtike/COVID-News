@@ -1,0 +1,8 @@
+# Paths are relative to the repository root. Keep IDs unchanged on later runs.
+datasets:
+  - id: process_v1
+    path: data/processed/process_v1.csv
+    legacy: true
+  - id: who_historical_qa
+    path: data/processed/historical_qa.csv
+    legacy: false

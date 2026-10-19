@@ -21,6 +21,8 @@ class NewsIndex:
             path.mkdir(parents=True, exist_ok=True)
             client = chromadb.PersistentClient(path=str(path))
             collection = client.get_or_create_collection(config["collection_name"], metadata={"hnsw:space": config["distance_metric"]})
+            from src.vectorstore.chroma_store import check_collection_contract
+            check_collection_contract(collection, config)
         self.collection = collection
 
     def upsert(self, article_id, article):
