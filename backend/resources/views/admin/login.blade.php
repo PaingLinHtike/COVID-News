@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Sign in · COVID News Admin</title><link rel="stylesheet" href="{{ asset('admin/dashboard.css') }}"><script src="{{ asset('admin/dashboard.js') }}" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Sign in · COVID News Admin</title><link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}"><script src="{{ asset('admin-assets/dashboard.js') }}" defer></script></head>
 <body class="login-page">
 <main class="login-shell">
     <section class="login-story"><div class="brand"><span class="brand-mark">+</span><span>COVID<span class="brand-light">NEWS</span><small>EDITORIAL WORKSPACE</small></span></div><div><span class="eyebrow">INFORMATION WITH PURPOSE</span><h1>Trusted news.<br>Thoughtfully reviewed.</h1><p>A calmer place to manage your sources, review new stories, and keep your community informed.</p><div class="login-pills"><span>Review</span><span>Publish</span><span>Inform</span></div></div><small>Your newsroom. Your standards.</small></section>

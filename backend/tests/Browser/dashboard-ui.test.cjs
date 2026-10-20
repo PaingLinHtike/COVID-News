@@ -46,7 +46,7 @@ function harness({ confirmation = true, withNavigation = true } = {}) {
     document.getElementById = id => ({sidebar:withNavigation ? sidebar : null,'confirm-dialog':dialog,'confirm-message':message}[id]);
     document.querySelectorAll = selector => selector === 'form[method="POST"]' || form.dataset.submitting ? [form] : [];
     window.confirm = () => true;
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/admin/dashboard.js'),'utf8'), { document, window });
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/admin-assets/dashboard.js'),'utf8'), { document, window });
     return {menu,sidebar,dialog,cancel,confirm,message,form,document,window,button,submissions:()=>submissions};
 }
 
