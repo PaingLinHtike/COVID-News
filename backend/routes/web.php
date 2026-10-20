@@ -16,3 +16,29 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\DashboardHeaders::class)->group(function () {
+    Route::get('login', [\App\Http\Controllers\Admin\AuthController::class, 'create'])->name('login');
+    Route::post('login', [\App\Http\Controllers\Admin\AuthController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+    Route::post('logout', [\App\Http\Controllers\Admin\AuthController::class, 'destroy'])->name('logout');
+
+    Route::middleware(\App\Http\Middleware\EnsureDashboardAdmin::class)->group(function () {
+        $controller = \App\Http\Controllers\Admin\DashboardController::class;
+        Route::get('/', [$controller, 'overview'])->name('overview');
+        Route::get('candidates', [$controller, 'candidates'])->name('candidates');
+        Route::get('candidates/{candidate}', [$controller, 'candidate'])->name('candidate');
+        Route::post('candidates/{candidate}/review', [$controller, 'review'])->middleware('throttle:30,1')->name('candidate.review');
+        Route::get('sources', [$controller, 'sources'])->name('sources');
+        Route::get('sources/create', [$controller, 'sourceForm'])->name('source.create');
+        Route::post('sources', [$controller, 'saveSource'])->name('source.store');
+        Route::get('sources/{source}/edit', [$controller, 'sourceForm'])->name('source.edit');
+        Route::put('sources/{source}', [$controller, 'saveSource'])->name('source.update');
+        Route::post('sources/{source}/toggle', [$controller, 'toggleSource'])->name('source.toggle');
+        Route::post('fetch', [$controller, 'fetch'])->middleware('throttle:2,1')->name('fetch');
+        Route::get('articles', [$controller, 'articles'])->name('articles');
+        Route::get('articles/{article}/edit', [$controller, 'articleForm'])->name('article.edit');
+        Route::put('articles/{article}', [$controller, 'saveArticle'])->name('article.update');
+        Route::post('articles/{article}/reindex', [$controller, 'retryIndex'])->middleware('throttle:10,1')->name('article.reindex');
+        Route::get('activity', [$controller, 'activity'])->name('activity');
+    });
+});

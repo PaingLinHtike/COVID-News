@@ -1,0 +1,19 @@
+@extends('admin.layout')
+@section('title', 'Overview')
+@section('actions')<form method="POST" action="{{ route('admin.fetch') }}">@csrf<button class="button primary">@include('admin.partials.icon',['name'=>'refresh']) Fetch latest news</button></form>@endsection
+@section('content')
+<section class="metric-grid" aria-label="Newsroom summary">
+    @foreach([['pending','Awaiting review','review','Ready for your decision','admin.candidates'],['published','Published articles','article','Available to your readers','admin.articles'],['sources','Active sources','source','Scheduled every 30 minutes','admin.sources'],['indexing','Awaiting RAG index','activity','Check Activity for failures','admin.articles']] as $metric)
+    <a class="metric" href="{{ route($metric[4], $metric[0] === 'indexing' ? ['index'=>'pending'] : []) }}"><div class="metric-top"><span>{{ $metric[1] }}</span><span class="metric-icon {{ $metric[0] }}">@include('admin.partials.icon',['name'=>$metric[2]])</span></div><strong>{{ number_format($stats[$metric[0]]) }}</strong><small>{{ $metric[3] }}</small></a>
+    @endforeach
+</section>
+<section class="welcome-banner"><div><span class="eyebrow">A LITTLE REVIEW. A BIG DIFFERENCE.</span><h2>{{ $stats['pending'] ? 'Your next great story is waiting.' : 'You’re all caught up.' }}</h2><p>{{ $stats['pending'] ? 'Check the source, read the story, and choose what deserves to be shared.' : 'Fetch new articles from your enabled sources to fill your review queue.' }}</p></div><a class="button banner-button" href="{{ route('admin.candidates') }}">Open review queue @include('admin.partials.icon',['name'=>'arrow'])</a></section>
+<div class="overview-grid">
+<section class="panel"><div class="panel-heading"><div><h2>Ready for review</h2><p>The latest stories in your queue</p></div><a class="text-link" href="{{ route('admin.candidates') }}">View all @include('admin.partials.icon',['name'=>'arrow'])</a></div>
+@forelse($candidates as $candidate)<a class="story-row" href="{{ route('admin.candidate',$candidate) }}"><span class="story-icon">@include('admin.partials.icon',['name'=>'article'])</span><div><small>{{ $candidate->source->name }} · {{ $candidate->source_published_at ? $candidate->source_published_at->format('d M Y') : 'Date unavailable' }}</small><h3>{{ $candidate->title }}</h3><span class="badge pending">Awaiting review</span></div>@include('admin.partials.icon',['name'=>'arrow'])</a>
+@empty<div class="empty-state">@include('admin.partials.icon',['name'=>'check'])<h3>Nothing waiting for review</h3><p>New articles will appear here after an import.</p></div>@endforelse
+</section>
+<aside class="panel workflow-panel"><span class="eyebrow">HOW YOUR NEWS FLOWS</span><h2>From source to story</h2><ol class="workflow-list"><li><span>1</span><div><strong>Collect</strong><p>Enabled sources bring in new articles.</p></div></li><li><span>2</span><div><strong>Review</strong><p>You approve or reject each candidate.</p></div></li><li><span>3</span><div><strong>Publish & index</strong><p>Approved articles reach Expo and queue for AI search.</p></div></li></ol><div class="mode-note"><strong>{{ config('news.telegram_enabled') ? 'Dashboard + Telegram' : 'Dashboard-only mode' }}</strong><p>{{ config('news.telegram_enabled') ? 'Both interfaces use the same approval workflow.' : 'No Telegram connection or ngrok tunnel required.' }}</p></div></aside>
+</div>
+<section class="panel"><div class="panel-heading"><div><h2>Recent imports</h2><p>{{ $lastFetch ? 'Last fetch: '.\Carbon\Carbon::parse($lastFetch)->format('d M Y, H:i').' UTC' : 'No sources have been fetched yet.' }}</p></div><a class="text-link" href="{{ route('admin.activity') }}">View activity @include('admin.partials.icon',['name'=>'arrow'])</a></div>@include('admin.partials.runs', ['runs'=>$runs])</section>
+@endsection

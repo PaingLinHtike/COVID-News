@@ -13,6 +13,7 @@ class TelegramWebhookController extends Controller
 {
     public function __invoke(Request $r)
     {
+        abort_unless(config('news.telegram_enabled'), 404);
         $secret=(string)config('news.webhook_secret');
         abort_unless(strlen($secret)>=32 && hash_equals($secret,(string)$r->header('X-Telegram-Bot-Api-Secret-Token')),403);
         $data=$r->validate(['update_id'=>'required|integer|min:0','message'=>'sometimes|array','callback_query'=>'sometimes|array']);

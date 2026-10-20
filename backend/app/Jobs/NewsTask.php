@@ -23,12 +23,15 @@ class NewsTask implements ShouldQueue
 
     public static function enqueue(string $action, string $target, array $payload = []): void
     {
+        if (in_array($action, ['preview','message','callback'], true) && !config('news.telegram_enabled')) return;
         // All callers use the same default PostgreSQL connection as the database queue.
         app('queue')->connection(config('news.queue_connection'))->push(new self($action,$target,$payload), '', 'news');
     }
 
     public function handle(TelegramClient $telegram): void
     {
+        // Also skip old notification jobs when the dashboard-only mode is enabled.
+        if (in_array($this->action, ['preview','message','callback'], true) && !config('news.telegram_enabled')) return;
         if ($this->action === 'message') {
             $data=['chat_id'=>$this->target,'text'=>mb_substr($this->payload['text'],0,3500)];
             if (!empty($this->payload['reply_markup'])) $data['reply_markup']=$this->payload['reply_markup'];

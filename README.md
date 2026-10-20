@@ -122,3 +122,7 @@ npm run typecheck
 npm run lint
 npm test
 ```
+
+## Web administration
+
+The responsive Laravel dashboard is available at `/admin`. See [dashboard setup and testing](docs/admin-dashboard.md). `Ctrl+Shift+B` now starts the dashboard workflow without ngrok. Telegram remains optional via `TELEGRAM_ENABLED=true`, with the original version preserved on `telegram/backend/tele_bot`.

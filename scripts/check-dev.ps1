@@ -10,6 +10,7 @@ $databasePort = if ($backendEnvironment.ContainsKey('DB_PORT') -and $backendEnvi
 $checks.Add([pscustomobject]@{ Service = 'PostgreSQL'; Ready = Test-TcpPort $databaseHost $databasePort; Address = "${databaseHost}:$databasePort" })
 $checks.Add([pscustomobject]@{ Service = 'FastAPI'; Ready = Test-HttpEndpoint 'http://127.0.0.1:8000/api/health'; Address = 'http://127.0.0.1:8000/api/health' })
 $checks.Add([pscustomobject]@{ Service = 'Laravel'; Ready = Test-HttpEndpoint 'http://127.0.0.1:8080/api/health'; Address = 'http://127.0.0.1:8080/api/health' })
+$checks.Add([pscustomobject]@{ Service = 'Admin dashboard'; Ready = Test-HttpEndpoint 'http://127.0.0.1:8080/admin/login'; Address = 'http://127.0.0.1:8080/admin' })
 $checks.Add([pscustomobject]@{ Service = 'Expo/Metro'; Ready = Test-TcpPort '127.0.0.1' 8081; Address = '127.0.0.1:8081' })
 $checks.Add([pscustomobject]@{ Service = 'ngrok'; Ready = Test-HttpEndpoint 'http://127.0.0.1:4040/api/tunnels'; Address = 'http://127.0.0.1:4040' })
 

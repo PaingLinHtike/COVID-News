@@ -18,7 +18,7 @@ class NewsApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(NewsSeeder::class);
-        config(['news.webhook_secret'=>str_repeat('s',40),'news.admin_chat_id'=>'123']);
+        config(['news.telegram_enabled'=>true,'news.webhook_secret'=>str_repeat('s',40),'news.admin_chat_id'=>'123']);
         $this->source=NewsSource::create(['name'=>'Test publisher','slug'=>'test','domain'=>'example.org','website_url'=>'https://example.org/','feed_url'=>'https://example.org/feed','feed_format'=>'api','source_type'=>'publisher','is_active'=>true]);
         $this->admin=TelegramAdmin::create(['telegram_user_id'=>123,'is_active'=>true]);
     }

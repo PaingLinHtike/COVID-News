@@ -1,8 +1,10 @@
 param(
     [switch]$SkipTelegram,
+    [switch]$WithTelegram,
     [switch]$ClearExpo
 )
 
+$SkipTelegram = $SkipTelegram -or -not $WithTelegram
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'dev-common.ps1')
 
@@ -47,6 +49,9 @@ try {
     }
 
     if (-not $SkipTelegram) {
+        if ([string]$backendEnvironment['TELEGRAM_ENABLED'] -ine 'true') {
+            throw 'Set TELEGRAM_ENABLED=true in backend/.env and clear Laravel config before starting Telegram.'
+        }
         foreach ($key in @('TELEGRAM_BOT_TOKEN', 'TELEGRAM_ADMIN_IDS', 'TELEGRAM_ADMIN_CHAT_ID', 'TELEGRAM_WEBHOOK_SECRET')) {
             Assert-EnvironmentValue $backendEnvironment $key 'backend/.env'
         }
@@ -110,6 +115,7 @@ try {
     $started | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
     Write-Host ''
     Write-Host 'All requested services started.' -ForegroundColor Green
+    Write-Host 'Admin dashboard: http://127.0.0.1:8080/admin'
     Write-Host 'Keep the opened service windows running. Use "COVID: Check services" or "COVID: Stop everything" from Cursor tasks.'
 } catch {
     Write-Host "Startup failed: $($_.Exception.Message)" -ForegroundColor Red

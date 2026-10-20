@@ -8,13 +8,17 @@ Command lookup accepts normal executables and Windows command shims such as the 
 
 Open the repository root folder in Cursor. Do not open only `frontend` or `backend`.
 
-- Press `Ctrl+Shift+B` and choose **COVID: Start everything** the first time. Because it is the default build task, later presses start it directly.
+- Press `Ctrl+Shift+B` to run **COVID: Start dashboard (no Telegram)**. It starts the core services in separate tabs and opens `/admin` in your browser. It does not start ngrok or require Telegram credentials.
+- Set `TELEGRAM_ENABLED=false` in `backend/.env` and run `php artisan config:clear` from `backend` for dashboard-only operation. Finish the migration and admin grant in [the admin setup guide](admin-dashboard.md) first.
 - Or open the Command Palette with `Ctrl+Shift+P`, choose **Tasks: Run Task**, then choose a `COVID:` task.
 - **COVID: Start without Telegram tunnel** starts the application without ngrok or webhook registration.
+- **COVID: Start everything** is still available when you want the dashboard AND Telegram. Set `TELEGRAM_ENABLED=true` first and clear config; ngrok is required only for this choice.
+- **COVID: Open admin dashboard** opens the dashboard separately when Laravel is already running.
 - **COVID: Check services** checks PostgreSQL, FastAPI, Laravel, Expo, ngrok, and recorded launcher processes.
 - **COVID: Stop everything** stops every service process created in the Cursor terminal tabs, including child processes.
 
 For Cursor terminal tabs, use the Cursor tasks above. The older `start-dev.bat` standalone launcher remains available, but it opens separate PowerShell windows.
+The standalone launcher now defaults to no Telegram too. Add `-WithTelegram` when calling `scripts/start-dev.ps1` to include the bot services.
 
 ## What Start everything does
 

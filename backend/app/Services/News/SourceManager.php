@@ -2,14 +2,17 @@
 namespace App\Services\News;
 use App\Models\NewsSource;
 use App\Models\TelegramAdmin;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class SourceManager
 {
-    public function save(array $input, TelegramAdmin $admin, ?NewsSource $source = null): NewsSource
+    /** @param TelegramAdmin|User $admin */
+    public function save(array $input, $admin, ?NewsSource $source = null): NewsSource
     {
+        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->is_admin), 403);
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'max:150'], 'slug' => ['required','alpha_dash','max:160',Rule::unique('news_sources')->ignore($source->id ?? null)],
             'website_url' => ['required','string','max:2048'], 'feed_url' => ['nullable','string','max:2048'],
@@ -26,7 +29,12 @@ class SourceManager
         return DB::transaction(function () use ($source, $data, $admin) {
             $source = $source ? NewsSource::lockForUpdate()->findOrFail($source->id) : new NewsSource();
             $source->fill($data); $changes = $source->getDirty(); $source->save();
-            DB::table('news_source_changes')->insert(['source_id'=>$source->id,'admin_id'=>$admin->id,'changes'=>json_encode($changes),'created_at'=>now()]);
+            if ($admin instanceof TelegramAdmin) {
+                DB::table('news_source_changes')->insert(['source_id'=>$source->id,'admin_id'=>$admin->id,'changes'=>json_encode($changes),'created_at'=>now()]);
+            } else {
+                // Record field names, not feed URL query strings which may contain API keys.
+                AdminAudit::record($admin, 'source.saved', 'source', (string)$source->id, ['fields'=>array_keys($changes)]);
+            }
             return $source;
         });
     }

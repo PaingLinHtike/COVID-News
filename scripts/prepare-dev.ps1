@@ -71,6 +71,9 @@ try {
     }
 
     if (-not $SkipTelegram) {
+        if ([string]$backendEnvironment['TELEGRAM_ENABLED'] -ine 'true') {
+            throw 'Set TELEGRAM_ENABLED=true in backend/.env and run php artisan config:clear before starting Telegram; or use COVID: Start dashboard (no Telegram).'
+        }
         foreach ($key in @('TELEGRAM_BOT_TOKEN', 'TELEGRAM_ADMIN_IDS', 'TELEGRAM_ADMIN_CHAT_ID', 'TELEGRAM_WEBHOOK_SECRET')) {
             Assert-EnvironmentValue $backendEnvironment $key 'backend/.env'
         }

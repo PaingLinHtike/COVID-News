@@ -1,0 +1,4 @@
+<div class="table-wrap"><table><thead><tr><th>Source</th><th>Status</th><th>New candidates</th><th>Skipped</th><th>Invalid</th><th>Started (UTC)</th></tr></thead><tbody>
+@forelse($runs as $run)<tr><td><strong>{{ $run->source_name }}</strong>@if($run->error_summary)<small class="row-note text-danger">{{ $run->error_summary }}</small>@endif</td><td><span class="badge {{ $run->status }}">{{ ucfirst($run->status) }}</span></td><td>{{ $run->items_created }}</td><td>{{ $run->items_skipped }}</td><td>{{ $run->items_failed }}</td><td class="nowrap">{{ \Carbon\Carbon::parse($run->started_at)->format('d M Y, H:i') }}</td></tr>
+@empty<tr><td colspan="6"><div class="empty-state"><h3>No imports yet</h3><p>Enable a source and choose “Fetch latest news”. The queue worker processes the request.</p></div></td></tr>@endforelse
+</tbody></table></div>

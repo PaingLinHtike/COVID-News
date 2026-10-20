@@ -1,14 +1,16 @@
 <?php
 namespace App\Services\News;
-use App\Models\{Article, Category, NewsCandidate, NewsSource, TelegramAdmin};
+use App\Models\{Article, Category, NewsCandidate, NewsSource, TelegramAdmin, User};
 use App\Jobs\NewsTask;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ArticleApproval
 {
-    public function decide(string $id, string $decision, TelegramAdmin $admin, ?int $updateId = null): NewsCandidate
+    /** @param TelegramAdmin|User $admin */
+    public function decide(string $id, string $decision, $admin, ?int $updateId = null): NewsCandidate
     {
+        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->is_admin), 403);
         abort_unless(in_array($decision, ['approved','rejected'], true), 422);
         return DB::transaction(function () use ($id, $decision, $admin, $updateId) {
             $sourceId = NewsCandidate::findOrFail($id)->source_id;
@@ -42,7 +44,11 @@ class ArticleApproval
                 NewsTask::enqueue('index', $article->id);
             }
             $candidate->status=$decision; $candidate->save();
-            DB::table('article_reviews')->insert(['candidate_id'=>$candidate->id,'telegram_admin_id'=>$admin->id,'decision'=>$decision,'telegram_update_id'=>$updateId,'reviewed_at'=>now()]);
+            if ($admin instanceof TelegramAdmin) {
+                DB::table('article_reviews')->insert(['candidate_id'=>$candidate->id,'telegram_admin_id'=>$admin->id,'decision'=>$decision,'telegram_update_id'=>$updateId,'reviewed_at'=>now()]);
+            } else {
+                AdminAudit::record($admin, 'candidate.'.$decision, 'candidate', $candidate->id, ['title'=>$candidate->title]);
+            }
             NewsTask::enqueue('preview', $candidate->id);
             return $candidate;
         });

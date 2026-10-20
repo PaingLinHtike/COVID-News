@@ -2,10 +2,16 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "COVID: Start dashboard (no Telegram)",
+      "dependsOrder": "sequence",
+      "dependsOn": ["COVID: Prepare without Telegram", "COVID: Start core services", "COVID: Open admin dashboard"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
       "label": "COVID: Start everything",
       "dependsOrder": "sequence",
       "dependsOn": ["COVID: Prepare environment", "COVID: Start core services", "COVID: Start Telegram services"],
-      "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     },
     {
@@ -127,6 +133,14 @@
       "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\register-telegram-webhook.ps1"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "new", "clear": true, "showReuseMessage": false }
+    },
+    {
+      "label": "COVID: Open admin dashboard",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\open-admin-dashboard.ps1"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "new", "showReuseMessage": false }
     },
     {
       "label": "COVID: Check services",

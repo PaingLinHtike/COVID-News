@@ -8,6 +8,9 @@ class TelegramWebhook extends Command
     protected $description='Register the news bot webhook using server environment credentials';
     public function handle(TelegramClient $client)
     {
+        if (!config('news.telegram_enabled')) {
+            $this->error('Telegram is disabled. Set TELEGRAM_ENABLED=true and clear the config cache before registering a webhook.'); return 1;
+        }
         $url=$this->argument('url'); $secret=(string)config('news.webhook_secret');
         if (!filter_var($url,FILTER_VALIDATE_URL) || parse_url($url,PHP_URL_SCHEME)!=='https' ||
             !preg_match('/^[A-Za-z0-9_-]{32,256}$/',$secret)) {
