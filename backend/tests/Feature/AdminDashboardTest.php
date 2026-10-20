@@ -71,6 +71,9 @@ class AdminDashboardTest extends TestCase
         $this->post('/admin/login', ['email'=>'EDITOR@example.org', 'password'=>'DashboardTest123'])->assertRedirect('/admin');
         $this->assertAuthenticatedAs($this->admin, 'web');
         $this->get('/admin')->assertOk()->assertSee('Your newsroom at a glance')->assertHeader('X-Frame-Options','DENY');
+        $this->get('/admin/login?fresh=1')->assertOk()->assertSee('Welcome back');
+        $this->assertGuest('web');
+        $this->post('/admin/login', ['email'=>$this->admin->email, 'password'=>'DashboardTest123'])->assertRedirect('/admin');
         $this->post('/admin/logout')->assertRedirect('/admin/login');
         $this->assertGuest('web');
     }
@@ -105,6 +108,14 @@ class AdminDashboardTest extends TestCase
         $this->artisan('admin:grant', ['email'=>$reader->email,'--revoke'=>true])->assertExitCode(0);
         $this->actingAs($reader->fresh(), 'web')->get('/admin')->assertForbidden();
         $this->artisan('admin:grant', ['email'=>'missing@example.org'])->assertExitCode(1);
+        $this->artisan('admin:grant', [
+            'email'=>'new-admin@example.org',
+            '--password'=>'NewAdminPass123',
+            '--name'=>'New Administrator',
+        ])->assertExitCode(0);
+        $created = User::where('email','new-admin@example.org')->firstOrFail();
+        $this->assertTrue($created->is_admin);
+        $this->assertTrue(Hash::check('NewAdminPass123', $created->password));
     }
 
     public function test_web_approval_publishes_once_and_queues_index_without_telegram(): void

@@ -1,6 +1,40 @@
 'use strict';
 
 // Small progressive enhancements: all ordinary forms work without JavaScript.
+document.querySelectorAll('[data-password-reveal]').forEach(button => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    if (!input) return;
+
+    const show = () => {
+        input.type = 'text';
+        button.setAttribute('aria-pressed', 'true');
+        button.setAttribute('aria-label', 'Release to hide password');
+    };
+    const hide = () => {
+        input.type = 'password';
+        button.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-label', 'Hold to show password');
+    };
+
+    button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        show();
+        button.setPointerCapture?.(event.pointerId);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(type => {
+        button.addEventListener(type, hide);
+    });
+    button.addEventListener('keydown', event => {
+        if (event.key === ' ' || event.key === 'Enter') {
+            event.preventDefault();
+            show();
+        }
+    });
+    button.addEventListener('keyup', event => {
+        if (event.key === ' ' || event.key === 'Enter') hide();
+    });
+});
+
 const menu = document.querySelector('[data-menu]');
 const sidebar = document.getElementById('sidebar');
 menu?.addEventListener('click', () => {

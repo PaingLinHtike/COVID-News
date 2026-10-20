@@ -9,9 +9,19 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
-        if (Auth::guard('web')->check() && Auth::guard('web')->user()->is_admin) return redirect()->route('admin.overview');
+        if ($request->boolean('fresh')) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return view('admin.login');
+        }
+
+        if (Auth::guard('web')->check() && Auth::guard('web')->user()->is_admin) {
+            return redirect()->route('admin.overview');
+        }
+
         return view('admin.login');
     }
 

@@ -7,8 +7,14 @@
     @include('admin.partials.alerts')
     <form method="POST" action="{{ route('admin.login.store') }}">@csrf
         <label for="email">Email address</label><input id="email" name="email" type="email" required maxlength="255" autocomplete="username" value="{{ old('email') }}" placeholder="you@example.com" autofocus>
-        <label for="password">Password</label><input id="password" name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="Enter your password">
+        <label for="password">Password</label>
+        <div class="password-field">
+            <input id="password" name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="Enter your password">
+            <button class="password-reveal" type="button" aria-controls="password" aria-label="Hold to show password" aria-pressed="false" data-password-reveal title="Press and hold to show password">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.75" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+        </div>
         <button class="button primary full-width">Sign in to dashboard @include('admin.partials.icon',['name'=>'arrow'])</button>
-    </form><p class="login-help">Use your existing app account with administrator access. Access is granted by the project owner—not through public registration.</p></div></section>
+    </form><p class="login-help">Use the administrator account prepared with <code>php artisan admin:grant</code>. Hold the eye button to check the password temporarily.</p></div></section>
 </main>
 </body></html>

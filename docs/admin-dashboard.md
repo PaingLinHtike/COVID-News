@@ -43,24 +43,30 @@ These steps apply after the dashboard files have been approved and downloaded to
 
    This adds `users.is_admin` (false by default) and `admin_activity_logs`. It does not delete news, users, chats, or Telegram history. Existing Telegram admins are NOT automatically granted web access.
 
-5. Grant your existing Expo account administrator access. Replace the example email with YOUR registered email:
+5. Create or reset a local dashboard administrator:
+
+   ```bat
+   php artisan admin:grant your-admin@example.com --password="choose-a-private-password" --name="COVID News Admin"
+   ```
+
+   The email and password supplied to this command become the dashboard login credentials. The password is safely hashed in PostgreSQL and should remain private. You can also grant an existing Expo account without changing its password:
 
    ```bat
    php artisan admin:grant your-email@example.com
    ```
 
-   If you do not have an account, start the app, register in Expo, then run the command. There is no default admin password or public admin registration. Sign in with that account's existing password. To revoke access later:
+   To revoke access later:
 
    ```bat
-   php artisan admin:grant your-email@example.com --revoke
+   php artisan admin:grant your-admin@example.com --revoke
    ```
 
-6. Press **Ctrl+Shift+B** at the project root. The default is now **COVID: Start dashboard (no Telegram)**. It opens separate Cursor terminal tabs for FastAPI, Laravel, News queue, Scheduler, and Expo, then opens your browser at `http://127.0.0.1:8080/admin`.
-7. Sign in. Expo's QR code remains in its own terminal tab. Keep PostgreSQL, the queue, and scheduler running for automated work. The laptop must stay awake; the dashboard itself does not run the scheduler.
+6. Press **Ctrl+Shift+B** at the project root. The default is now **COVID: Start dashboard (no Telegram)**. It opens separate Cursor terminal tabs for FastAPI, Laravel, News queue, Scheduler, and Expo, then opens your browser at a fresh `http://127.0.0.1:8080/admin/login` screen.
+7. Sign in. Hold the eye button to reveal the password temporarily; releasing it hides the password again. Expo's QR code remains in its own terminal tab. Keep PostgreSQL, the queue, and scheduler running for automated work. The laptop must stay awake; the dashboard itself does not run the scheduler.
 
 ### Later laptop restarts
 
-Start PostgreSQL, open the project root in Cursor, press **Ctrl+Shift+B**, then sign in to `/admin`. Do not rerun migrations or grants unless new changes require them. Ngrok/VPN is not required by the dashboard itself; external news sources and AI providers still require reachable internet access.
+Start PostgreSQL, open the project root in Cursor, press **Ctrl+Shift+B**, then sign in on the fresh login screen. Do not rerun migrations or grants unless new changes require them. Ngrok/VPN is not required by the dashboard itself; external news sources and AI providers still require reachable internet access.
 
 ## Test the end-to-end flow
 
