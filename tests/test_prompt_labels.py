@@ -28,3 +28,11 @@ def test_answer_prompt_uses_direct_language_for_historical_results():
     assert "Start with the answer itself" in prompt
     assert "Never begin with metadata wording" in prompt
     assert "short caution at the end" in prompt
+
+
+def test_historical_articles_are_not_labeled_current_in_llm_context():
+    context = format_context([SimpleNamespace(page_content="Old news", metadata={
+        "record_type": "article", "historical": True, "published_at": "2021-03-15",
+    })], 1000)
+    assert "HISTORICAL APPROVED ARTICLE" in context
+    assert "CURRENT APPROVED NEWS" not in context

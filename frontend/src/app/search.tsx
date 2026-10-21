@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native';
 import { AppText, commonStyles, fonts, palette, Screen } from '@/components/covid-ui';
 import { BackButton, FormSelect, FormButton } from '@/components/account-form';
 import { NewsFeed } from '@/components/news-feed';
+import { NewsFilters, newsScopeQuery, type NewsScope } from '@/components/news-filters';
 import { OfflineBanner, StatusPanel } from '@/components/status-panel';
 import { useNewsResource } from '@/hooks/use-news';
 import { fetchCategories } from '@/services/news-api';
@@ -12,6 +13,8 @@ export default function SearchScreen() {
   const [draft, setDraft] = useState(params.q ?? '');
   const [query, setQuery] = useState(params.q ?? '');
   const [category, setCategory] = useState('All');
+  const [scope, setScope] = useState<NewsScope>('all');
+  const [year, setYear] = useState('All years');
   const categories = useNewsResource(useCallback((signal: AbortSignal) => fetchCategories(signal), []));
   const slug = categories.data?.find((c) => c.name === category)?.slug;
   return <Screen activeTab="explore">
@@ -22,7 +25,8 @@ export default function SearchScreen() {
     <FormButton title="Search" onPress={() => setQuery(draft.trim())} />
     {categories.error ? <StatusPanel title="Categories unavailable" message={categories.error} action="Retry" onAction={categories.refresh} /> : null}
     <FormSelect label="Category" value={category} icon="sliders" options={['All', ...(categories.data ?? []).map((c) => c.name)]} onChange={setCategory} />
-    <FormButton secondary title="Clear search and filters" onPress={() => { setDraft(''); setQuery(''); setCategory('All'); }} />
-    <NewsFeed query={'search=' + encodeURIComponent(query) + (slug ? '&category=' + encodeURIComponent(slug) : '')} emptyMessage="Try another search or category." />
+    <NewsFilters scope={scope} year={year} onScope={setScope} onYear={setYear} />
+    <FormButton secondary title="Clear search and filters" onPress={() => { setDraft(''); setQuery(''); setCategory('All'); setScope('all'); setYear('All years'); }} />
+    <NewsFeed query={newsScopeQuery(scope, year) + '&search=' + encodeURIComponent(query) + (slug ? '&category=' + encodeURIComponent(slug) : '')} emptyMessage="Try another search, year or category." />
   </Screen>;
 }

@@ -24,7 +24,7 @@ class NewsApiTest extends TestCase
     }
     private function candidate(string $suffix='one'): NewsCandidate
     {
-        $data=app(FeedParser::class)->normalize(['title'=>'COVID vaccine study '.$suffix,'url'=>'https://example.org/'.$suffix,'summary'=>'Fictional COVID-19 vaccine research fixture.','published_at'=>'2026-01-02T00:00:00Z']);
+        $data=app(FeedParser::class)->normalize(['title'=>'COVID vaccine study '.$suffix,'url'=>'https://example.org/'.$suffix,'summary'=>'Fictional COVID-19 vaccine research fixture.','published_at'=>now()->subDay()->toIso8601String()]);
         return NewsCandidate::create($data+['id'=>(string)Str::uuid(),'source_id'=>$this->source->id,'fetched_at'=>now(),'status'=>'pending']);
     }
     private function login(): void

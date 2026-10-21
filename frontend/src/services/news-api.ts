@@ -5,6 +5,8 @@ export type NewsArticle = {
   id: string; slug: string; title: string; summary: string | null; content?: string | null;
   canonical_url: string; image_url: string | null; author: string | null; published_at: string | null; approved_at: string;
   source: { id: number; name: string; website_url: string }; categories: NewsCategory[];
+  content_status: 'current' | 'historical' | 'superseded' | 'unknown';
+  publisher_name: string; source_updated_at: string | null; superseded_by_article_id: string | null;
 };
 export type ArticlePage = { data: NewsArticle[]; meta: { page: number; last_page: number; total: number } };
 const https = (v: unknown) => typeof v === 'string' && /^https:\/\//i.test(v) ? v : null;
@@ -23,6 +25,10 @@ export function parseArticle(v: unknown): NewsArticle {
     content: typeof v.content === 'string' ? v.content : null, canonical_url: https(v.canonical_url)!, image_url: https(v.image_url),
     author: typeof v.author === 'string' ? v.author : null, approved_at: v.approved_at,
     published_at: typeof v.published_at === 'string' ? v.published_at : null,
+    content_status: v.content_status === 'current' || v.content_status === 'historical' || v.content_status === 'superseded' ? v.content_status : 'unknown',
+    publisher_name: typeof v.publisher_name === 'string' ? v.publisher_name : v.source.name,
+    source_updated_at: typeof v.source_updated_at === 'string' ? v.source_updated_at : null,
+    superseded_by_article_id: typeof v.superseded_by_article_id === 'string' ? v.superseded_by_article_id : null,
     source: { id: v.source.id, name: v.source.name, website_url: https(v.source.website_url) ?? '' }, categories: parseCategories(v.categories) };
 }
 export function parseArticlePage(v: unknown): ArticlePage {

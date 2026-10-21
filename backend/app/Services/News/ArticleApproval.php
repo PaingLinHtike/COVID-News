@@ -18,6 +18,7 @@ class ArticleApproval
             $candidate = NewsCandidate::lockForUpdate()->findOrFail($id);
             if ($candidate->status !== 'pending') return $candidate;
             if ($decision === 'approved') {
+                abort_if($candidate->source_published_at && $candidate->source_published_at->isFuture(), 422, 'Future-dated articles cannot be published. Verify the source date first.');
                 $article = Article::withTrashed()->where('url_hash', $candidate->url_hash)->lockForUpdate()->first();
                 if ($article && $article->deleted_at) abort(409, 'Restore the deleted article before approving a revision.');
                 $article = $article ?: new Article(['id'=>(string)Str::uuid()]);

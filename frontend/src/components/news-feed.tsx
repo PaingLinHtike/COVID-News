@@ -7,9 +7,15 @@ import { StatusPanel } from './status-panel';
 import { useArticleFeed } from '@/hooks/use-news';
 import { articleDate, type NewsArticle } from '@/services/news-api';
 export function ArticleCard({ article, saved }: { article: NewsArticle; saved?: string }) {
-  return <NewsCard variant="chart" imageUrl={article.image_url} category={article.categories.find((c) => c.primary)?.name ?? article.categories[0]?.name ?? 'News'}
-    title={article.title} meta={article.source.name + ' · ' + articleDate(article)} saved={saved}
-    onPress={() => router.push({ pathname: '/article', params: { id: article.id } })} />;
+  return <View style={{ gap: 6 }}><ArticleStatus article={article} /><NewsCard variant="chart" imageUrl={article.image_url} category={article.categories.find((c) => c.primary)?.name ?? article.categories[0]?.name ?? 'News'}
+    title={article.title} meta={article.publisher_name + ' · ' + articleDate(article)} saved={saved}
+    onPress={() => router.push({ pathname: '/article', params: { id: article.id } })} /></View>;
+}
+export function ArticleStatus({ article }: { article: NewsArticle }) {
+  const historical = article.content_status === 'historical' || article.content_status === 'superseded';
+  return <View style={{ alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: historical ? '#FFF0D6' : palette.blueTint }}>
+    <AppText weight="bold" color={historical ? '#784A00' : palette.blueText} style={{ fontSize: 11, letterSpacing: 0.6 }}>{article.content_status === 'unknown' ? 'DATE UNAVAILABLE' : article.content_status.toUpperCase()}</AppText>
+  </View>;
 }
 export function NewsFeed({ query = '', emptyMessage = 'No approved articles are available yet.', horizontal = false }: { query?: string; emptyMessage?: string; horizontal?: boolean }) {
   const { page, error, loading, refresh, loadMore } = useArticleFeed(query);
@@ -23,7 +29,7 @@ export function NewsFeed({ query = '', emptyMessage = 'No approved articles are 
           <View style={{ position: 'absolute', left: 10, top: 10, padding: 8, borderRadius: 9, backgroundColor: palette.navy }}><AppText color="white" weight="bold">{index + 1}</AppText></View>
         </View>
         <AppText weight="bold" numberOfLines={2} style={{ fontSize: 15, lineHeight: 20, marginTop: 10 }}>{article.title}</AppText>
-        <AppText color={palette.muted} style={{ fontSize: 13, marginTop: 8 }}>{article.source.name} · {articleDate(article)}</AppText>
+        <AppText color={palette.muted} style={{ fontSize: 13, marginTop: 8 }}>{article.publisher_name} · {articleDate(article)}</AppText>
       </Pressable>)}
     </ScrollView> : page?.data.map((article) => <ArticleCard key={article.id} article={article} />)}
     {loading ? <ActivityIndicator color={palette.blue} accessibilityLabel="Loading news" /> : null}

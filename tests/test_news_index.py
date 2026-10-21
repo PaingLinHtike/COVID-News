@@ -67,6 +67,20 @@ class NewsIndexTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             index.upsert('one', {'title': 'Title', 'content': ''})
 
+    def test_article_status_and_date_metadata_are_updated_without_changing_faq(self):
+        collection = Collection()
+        index = NewsIndex(collection, Model(), {'document_prefix': '', 'normalize_embeddings': True})
+        data = {'title': 'Historical study', 'content': 'Fictional text', 'source': 'Journal', 'url': 'https://example.org/a',
+                'published_at': '2021-01-01T00:00:00Z', 'content_status': 'historical', 'content_hash': 'a' * 64}
+        index.upsert('one', data)
+        row = collection.rows[collection.get({'article_id': 'one'})['ids'][0]]
+        self.assertTrue(row['historical'])
+        self.assertGreater(row['published_timestamp'], 0)
+        index.upsert('one', {**data, 'content_status': 'superseded'})
+        row = collection.rows[collection.get({'article_id': 'one'})['ids'][0]]
+        self.assertEqual('superseded', row['content_status'])
+        self.assertIn('faq-1', collection.rows)
+
     def test_reviewed_historical_knowledge_is_versioned_and_removable(self):
         collection = Collection()
         index = NewsIndex(collection, Model(), {'document_prefix': 'passage: ', 'normalize_embeddings': True})

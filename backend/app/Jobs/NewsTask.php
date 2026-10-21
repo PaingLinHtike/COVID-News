@@ -77,11 +77,13 @@ class NewsTask implements ShouldQueue
                 if (!$secret) throw new \RuntimeException('RAG_INGEST_TOKEN is not configured.');
                 $client=Http::withHeaders(['X-RAG-Token'=>$secret])->timeout(150);
                 $url=rtrim(config('services.rag.url'),'/').'/api/articles/'.$article->id;
-                $publishable=$article->status==='published' && $article->approved_at && !$article->deleted_at;
+                $publishable=$article->status==='published' && $article->approved_at && !$article->deleted_at
+                    && (!$article->published_at || !$article->published_at->isFuture());
                 $response=$publishable
                     ? $client->put($url, [
                         'title'=>$article->title,'content'=>$article->content ?: $article->summary,
-                        'url'=>$article->canonical_url,'source'=>$article->source->name,
+                        'url'=>$article->canonical_url,'source'=>$article->publisher_name ?: $article->source->name,
+                        'content_status'=>$article->effective_content_status,
                         'source_id'=>$article->source_id,
                         'published_at'=>$article->published_at ? $article->published_at->toIso8601String() : null,
                         'content_hash'=>$article->content_hash,

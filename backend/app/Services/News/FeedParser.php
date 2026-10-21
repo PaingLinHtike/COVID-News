@@ -45,7 +45,7 @@ class FeedParser
         $plain = fn ($v) => trim(html_entity_decode(strip_tags(is_string($v) ? $v : ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $title = mb_substr($plain($item['title'] ?? ''), 0, 500);
         $summary = mb_substr($plain($item['summary'] ?? ''), 0, 10000);
-        $content = mb_substr($plain($item['content'] ?? ''), 0, 100000);
+        $content = mb_substr($plain($item['content'] ?? ''), 0, 500000);
         if (!$title || (!$summary && !$content)) throw new \RuntimeException('Missing title or text.');
         $url = SafeFeedClient::canonical((string)($item['url'] ?? ''));
         $date = null;

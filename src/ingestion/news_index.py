@@ -1,5 +1,6 @@
 """Synchronize approved PostgreSQL articles and knowledge entries with Chroma."""
 from pathlib import Path
+from datetime import datetime, timezone
 
 
 class NewsIndex:
@@ -45,7 +46,15 @@ class NewsIndex:
         metadata = {"record_type": "article", "article_id": article_id, "record_id": article_id,
                     "source": article["source"], "title": article["title"], "url": article["url"],
                     "published_at": article.get("published_at") or "", "content_hash": article["content_hash"],
-                    "review_status": "approved", "historical": False}
+                    "review_status": "approved", "historical": article.get("content_status") in {"historical", "superseded"},
+                    "content_status": article.get("content_status", "current")}
+        try:
+            published = datetime.fromisoformat(str(article.get("published_at", "")).replace("Z", "+00:00"))
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            metadata["published_timestamp"] = published.timestamp()
+        except (ValueError, TypeError):
+            metadata["published_timestamp"] = 0.0
         if article.get("source_id") is not None:
             metadata["source_id"] = int(article["source_id"])
         for start in range(0, len(documents), 32):

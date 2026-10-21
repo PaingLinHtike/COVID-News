@@ -126,8 +126,10 @@ class DashboardController extends Controller
     {
         $data = $request->validate([
             'title'=>'required|string|max:500', 'summary'=>'nullable|string|max:10000',
-            'content'=>'nullable|string|max:100000', 'author'=>'nullable|string|max:255',
-            'published_at'=>'nullable|date', 'status'=>'required|in:published,archived',
+            'content'=>'nullable|string|max:500000', 'author'=>'nullable|string|max:255',
+            'published_at'=>'nullable|date|before_or_equal:now', 'status'=>'required|in:published,archived',
+            'content_status'=>'nullable|in:current,historical,superseded',
+            'superseded_by_article_id'=>'nullable|uuid|exists:articles,id|not_in:'.$article->id,
             'category_ids'=>'required|array|min:1', 'category_ids.*'=>'integer|exists:categories,id',
             'section'=>'nullable|in:trending,editor_pick', 'rank'=>'nullable|required_with:section|integer|min:1|max:100',
         ]);
@@ -142,6 +144,8 @@ class DashboardController extends Controller
                 'title'=>$normalized['title'], 'summary'=>$normalized['summary'], 'content'=>$normalized['content'],
                 'author'=>$normalized['author'], 'published_at'=>$normalized['source_published_at'],
                 'content_hash'=>$normalized['content_hash'], 'status'=>$data['status'], 'rag_indexed_at'=>null, 'index_error'=>null,
+                'content_status'=>$data['content_status'] ?? $locked->content_status,
+                'superseded_by_article_id'=>($data['content_status'] ?? $locked->content_status) === 'superseded' ? ($data['superseded_by_article_id'] ?? null) : null,
             ])->save();
             $pivot = [];
             foreach (array_values(array_unique($data['category_ids'])) as $i=>$id) $pivot[$id] = ['is_primary'=>$i === 0, 'created_at'=>now()];

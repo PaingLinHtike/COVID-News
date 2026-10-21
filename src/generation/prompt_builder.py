@@ -36,8 +36,10 @@ def format_context(documents, token_budget):
         source = metadata.get("source", "Unknown source")
         url = metadata.get("url", "")
         record_type = metadata.get("record_type")
-        historical = bool(metadata.get("historical")) or record_type == "knowledge_entry"
-        content_label = "HISTORICAL REVIEWED KNOWLEDGE" if historical else "CURRENT APPROVED NEWS"
+        historical = bool(metadata.get("historical"))
+        content_label = ("HISTORICAL APPROVED ARTICLE" if record_type == "article" else "HISTORICAL REVIEWED KNOWLEDGE") if historical else "CURRENT APPROVED NEWS"
+        if metadata.get("content_status") == "superseded":
+            content_label = "SUPERSEDED GUIDANCE — HISTORICAL CONTEXT ONLY"
 
         header = f"[{index}] {content_label}\nSource: {source}"
         if metadata.get("published_at"):

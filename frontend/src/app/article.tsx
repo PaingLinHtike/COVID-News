@@ -12,6 +12,7 @@ import { useNewsResource } from '@/hooks/use-news';
 import { StatusPanel } from '@/components/status-panel';
 import { usePreferences } from '@/context/preferences';
 import { FormButton } from '@/components/account-form';
+import { ArticleStatus } from '@/components/news-feed';
 
 export default function ArticleScreen() {
   const params = useLocalSearchParams<{ id?: string; category?: string; title?: string }>();
@@ -64,7 +65,7 @@ function ArticleContent({ article }: { article: NewsArticle }) {
         <View style={styles.footerRow}>
           <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove bookmark' : 'Save article'} accessibilityState={{ selected: saved, disabled: busy }} disabled={busy} onPress={() => { void bookmark(); }} style={styles.footerSquare}><AppIcon name="bookmark" filled={saved} color={saved ? palette.blue : palette.navy} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => { void share(); }} style={styles.footerSquare}><AppIcon name="share" /></Pressable>
-          <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: article.title } })} style={styles.askButton}>
+          <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: (article.content_status === 'historical' || article.content_status === 'superseded' ? 'Historical context: ' : '') + article.title + (article.published_at ? ' (published ' + article.published_at.slice(0, 10) + ')' : '') } })} style={styles.askButton}>
             <GradientBackground colors={['#2563EB', '#0F9A95']} radius={17} />
             <AppIcon name="sparkle" color={palette.surface} size={21} />
             <AppText weight="bold" color={palette.surface} style={styles.askText}>Ask COVID AI</AppText>
@@ -92,12 +93,19 @@ function ArticleContent({ article }: { article: NewsArticle }) {
         <AppText weight="extraBold" style={styles.headline}>
           {article.title}
         </AppText>
+        <ArticleStatus article={article} />
+        {article.content_status === 'historical' || article.content_status === 'superseded' ? <View style={{ padding: 16, borderRadius: 16, backgroundColor: '#FFF0D6', gap: 8 }}>
+          <AppText weight="bold" color="#784A00">{article.content_status === 'superseded' ? 'Superseded guidance' : 'Historical article'}</AppText>
+          <AppText color="#784A00">Published {articleDate(article)}. Recommendations or statistics may no longer reflect current guidance.</AppText>
+          {article.superseded_by_article_id ? <FormButton secondary title="View newer guidance" onPress={() => router.push({ pathname: '/article', params: { id: article.superseded_by_article_id! } })} /> : null}
+        </View> : null}
+        {article.source_updated_at ? <AppText color={palette.muted}>Source updated: {new Date(article.source_updated_at).toLocaleDateString()}</AppText> : null}
 
         <View style={styles.authorCard}>
           <View style={styles.avatar}><GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} /><AppIcon name="globe" color={palette.surface} /></View>
           <View style={styles.authorCopy}>
-            <AppText weight="bold" style={styles.authorName}>{article.author ?? article.source.name}</AppText>
-            <AppText color={palette.muted} style={styles.authorMeta}>{article.source.name}</AppText>
+            <AppText weight="bold" style={styles.authorName}>{article.author ?? article.publisher_name}</AppText>
+            <AppText color={palette.muted} style={styles.authorMeta}>{article.publisher_name}</AppText>
           </View>
         </View>
 

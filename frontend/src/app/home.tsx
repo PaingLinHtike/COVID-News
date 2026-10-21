@@ -23,7 +23,8 @@ export default function HomeScreen() {
       <View style={{ flex: 1 }}><AppText weight="bold" color="white" style={{ fontSize: 17 }}>Global statistics</AppText><AppText color="#D5E3FA" style={{ marginTop: 3 }}>Cases and trends by region</AppText></View>
       <AppIcon name="chevronRight" color="#55E7D6" />
     </Pressable>
-    <SectionTitle title="Latest news" /><NewsFeed query="section=latest" />
+    <SectionTitle title="Latest news" /><NewsFeed query="section=latest" emptyMessage="No major COVID-19 updates recently. Explore historical articles below." />
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/explore', params: { scope: 'historical' } })} style={{ paddingVertical: 14 }}><AppText weight="bold" color={palette.blue}>Explore historical articles →</AppText></Pressable>
   </Screen>;
 }
 

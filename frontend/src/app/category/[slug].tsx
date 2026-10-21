@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { AppText, commonStyles, palette, Screen } from '@/components/covid-ui';
+import { AppText, commonStyles, palette, Screen, SectionTitle } from '@/components/covid-ui';
 import { BackButton, FormButton } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
@@ -22,7 +22,10 @@ export default function CategoryScreen() {
     {category ? <>
       <AppText weight="extraBold" style={commonStyles.pageTitle}>{category.name}</AppText><AppText color={palette.muted}>{category.description}</AppText>
       <FormButton secondary title={'Ask AI about ' + category.name} onPress={() => router.push({ pathname: '/ask', params: { topic: category.name } })} />
-      <NewsFeed query={'category=' + encodeURIComponent(slug)} emptyMessage="No approved articles in this category yet." />
+      <SectionTitle title="Latest updates" />
+      <NewsFeed query={'scope=latest&category=' + encodeURIComponent(slug)} emptyMessage="No recent updates in this category. Explore historical articles below." />
+      <SectionTitle title="Historical articles" />
+      <NewsFeed query={'scope=historical&category=' + encodeURIComponent(slug)} emptyMessage="No historical articles in this category yet." />
     </> : null}
   </Screen>;
 }

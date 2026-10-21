@@ -18,7 +18,7 @@ def test_indexing_requires_secret_and_validates_content(monkeypatch):
     headers = {'X-RAG-Token': 'test-only-index-key'}
     assert client.put(url, json={**PAYLOAD, 'url': 'file:///private'}, headers=headers).status_code == 422
     assert client.put(url, json=PAYLOAD, headers=headers).status_code == 200
-    index.upsert.assert_called_once_with(ARTICLE_ID, {**PAYLOAD, 'source_id': None, 'published_at': None})
+    index.upsert.assert_called_once_with(ARTICLE_ID, {**PAYLOAD, 'content_status': 'current', 'source_id': None, 'published_at': None})
     assert client.delete(url, headers=headers).status_code == 200
     index.remove.assert_called_once_with(ARTICLE_ID)
     monkeypatch.delenv('RAG_INGEST_TOKEN')

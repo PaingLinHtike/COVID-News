@@ -17,6 +17,11 @@ class NewsController extends Controller
             'source_updated_at'=>$a->source_updated_at ? $a->source_updated_at->toIso8601String() : null,
             'fetched_at'=>$a->fetched_at ? $a->fetched_at->toIso8601String() : null,
             'updated_at'=>$a->updated_at ? $a->updated_at->toIso8601String() : null,
+            'content_status'=>$a->effective_content_status,
+            'is_latest'=>$a->effective_content_status === 'current',
+            'publisher_name'=>$a->publisher_name ?: $a->source->name,
+            'provider'=>$a->provider,'external_id'=>$a->external_id,
+            'superseded_by_article_id'=>$a->superseded_by_article_id && Article::published()->whereKey($a->superseded_by_article_id)->exists() ? $a->superseded_by_article_id : null,
             'source'=>['id'=>$a->source->id,'name'=>$a->source->name,'website_url'=>$a->source->website_url],
             'categories'=>$a->categories->map(fn ($c)=>['id'=>$c->id,'name'=>$c->name,'slug'=>$c->slug,'primary'=>(bool)$c->pivot->is_primary])->values()];
         if ($detail) $result['content']=$a->content;
@@ -26,16 +31,22 @@ class NewsController extends Controller
     {
         $v=$r->validate(['search'=>'nullable|string|max:200','category'=>'nullable|string|max:110',
             'source'=>'nullable|integer','section'=>['nullable',Rule::in(['latest','trending','editor_pick'])],
+            'scope'=>'nullable|in:all,latest,historical','year'=>'nullable|integer|min:1900|max:2100',
             'page'=>'nullable|integer|min:1','per_page'=>'nullable|integer|min:1|max:30',
             'published_after'=>'nullable|date','ids'=>'nullable|string|max:4000']);
         $q=Article::published()->with(['source','categories']);
+        // Home never displays old stories, even if a conflicting scope is supplied.
+        $scope = !empty($v['section']) ? 'latest' : ($v['scope'] ?? 'all');
+        if ($scope === 'latest') $q->recent();
+        if ($scope === 'historical') $q->historical();
+        if (!empty($v['year'])) $q->whereYear('articles.published_at', $v['year']);
         if ($slug=$category ?: ($v['category'] ?? null)) {
             abort_unless(Category::where('slug',$slug)->where('is_active',true)->exists(),404);
             $q->whereHas('categories',fn ($c)=>$c->where('slug',$slug)->where('is_active',true));
         }
-        if (!empty($v['source'])) $q->where('source_id',$v['source']);
-        if (!empty($v['published_after'])) $q->where('published_at','>=',$v['published_after']);
-        if (isset($v['ids'])) $q->whereIn('id',array_slice(array_filter(explode(',',$v['ids']),fn($x)=>\Illuminate\Support\Str::isUuid($x)),0,100));
+        if (!empty($v['source'])) $q->where('articles.source_id',$v['source']);
+        if (!empty($v['published_after'])) $q->where('articles.published_at','>=',$v['published_after']);
+        if (isset($v['ids'])) $q->whereIn('articles.id',array_slice(array_filter(explode(',',$v['ids']),fn($x)=>\Illuminate\Support\Str::isUuid($x)),0,100));
         if ($search=trim($v['search'] ?? '')) {
             if (DB::getDriverName()==='pgsql') $q->whereRaw("to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(summary, '') || ' ' || coalesce(content, '')) @@ plainto_tsquery('simple', ?)",[$search]);
             else $q->where(function($q) use($search) { $s='%'.$search.'%'; $q->where('title','like',$s)->orWhere('summary','like',$s)->orWhere('content','like',$s); });

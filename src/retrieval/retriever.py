@@ -1,6 +1,6 @@
 import argparse
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -107,11 +107,23 @@ class VectorRetriever:
             else self.retriever_config["metadata_filter"]
         )
         eligibility_filter = {"review_status": "approved"}
-        if self._is_time_sensitive(query):
+        historical_query = self._is_historical_query(query)
+        if not historical_query:
+            now = datetime.now(timezone.utc)
+            cutoff = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=90)
+            current_articles = {"$and": [
+                {"record_type": "article"}, {"content_status": "current"},
+                {"published_timestamp": {"$gte": cutoff.timestamp()}},
+                {"published_timestamp": {"$lte": now.timestamp()}},
+            ]}
+            current_scope = current_articles if self._is_time_sensitive(query) else {"$or": [
+                current_articles,
+                {"$and": [{"record_type": {"$in": ["knowledge_entry", "csv_qa"]}}, {"historical": False}]},
+            ]}
             eligibility_filter = {
                 "$and": [
                     eligibility_filter,
-                    {"record_type": "article"},
+                    current_scope,
                 ]
             }
         where = (
@@ -151,6 +163,11 @@ class VectorRetriever:
                 continue
             if self._is_expired(metadata.get("valid_until")):
                 continue
+            if not self._eligible_for_query(metadata, historical_query):
+                continue
+            # Re-evaluate dates on every query, including legacy vectors and records
+            # that became historical after they were indexed.
+            metadata = {**metadata, "historical": self._historical_metadata(metadata)}
 
             ranking_score = relevance_score
             if metadata.get("record_type") == "article":
@@ -174,10 +191,54 @@ class VectorRetriever:
     @staticmethod
     def _is_time_sensitive(query):
         return bool(re.search(
-            r"\b(latest|current|currently|today|recent|recently|new|newest|update|updated|now|this week|this month|202[4-9])\b",
+            r"\b(latest|current|currently|today|recent|recently|new|newest|update|updated|now|this week|this month)\b",
             query,
             flags=re.IGNORECASE,
         ))
+
+    @staticmethod
+    def _is_historical_query(query):
+        # A year in the past is an explicit historical request, not current news.
+        years = [int(year) for year in re.findall(r"\b(?:19|20)\d{2}\b", query)]
+        return any(year < datetime.now(timezone.utc).year for year in years) or bool(re.search(
+            r"\b(histor(?:y|ical)|previous guidance|old (?:rules|guidance)|used to|back then|when did .+ (?:begin|start))\b",
+            query, re.IGNORECASE,
+        ))
+
+    @staticmethod
+    def _published(value):
+        if not value:
+            return None
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+        except (ValueError, TypeError):
+            return None
+
+    @classmethod
+    def _historical_metadata(cls, metadata):
+        if metadata.get("historical") or metadata.get("content_status") in {"historical", "superseded"}:
+            return True
+        published = cls._published(metadata.get("published_at"))
+        cutoff = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=90)
+        return metadata.get("record_type") == "article" and bool(published and published < cutoff)
+
+    @classmethod
+    def _eligible_for_query(cls, metadata, historical_query):
+        if metadata.get("review_status") != "approved":
+            return False
+        published = cls._published(metadata.get("published_at"))
+        if published and published > datetime.now(timezone.utc):
+            return False
+        if metadata.get("published_at") and published is None:
+            return False
+        if historical_query:
+            return True
+        if cls._historical_metadata(metadata):
+            return False
+        if metadata.get("record_type") == "article" and not published:
+            return False
+        return True
 
     @staticmethod
     def _freshness_boost(value):

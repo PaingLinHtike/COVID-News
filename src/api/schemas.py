@@ -45,9 +45,10 @@ class MessageResponse(BaseModel):
 
 class ArticleIndexRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
-    content: str = Field(..., min_length=1, max_length=100000)
+    content: str = Field(..., min_length=1, max_length=500000)
     url: str = Field(..., pattern=r"^https://", max_length=2048)
-    source: str = Field(..., min_length=1, max_length=150)
+    source: str = Field(..., min_length=1, max_length=500)
+    content_status: Literal["current", "historical", "superseded", "unknown"] = "current"
     source_id: Optional[int] = Field(default=None, ge=1)
     published_at: Optional[str] = Field(default=None, max_length=64)
     content_hash: str = Field(..., pattern=r"^[a-f0-9]{64}$")
