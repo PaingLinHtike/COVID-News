@@ -54,7 +54,13 @@ export function useAppTheme() {
   return value;
 }
 
-const colorKeys = new Map<string, keyof AppPalette>(Object.entries(lightPalette).map(([key, value]) => [value.toUpperCase(), key as keyof AppPalette]));
+// Some semantic tokens intentionally share a light-mode value. Keep the first
+// match so text navy remains readable; background navy is handled separately.
+const colorKeys = new Map<string, keyof AppPalette>();
+Object.entries(lightPalette).forEach(([key, value]) => {
+  const normalized = value.toUpperCase();
+  if (!colorKeys.has(normalized)) colorKeys.set(normalized, key as keyof AppPalette);
+});
 const aliases: Record<string, keyof AppPalette> = {
   '#D8E3F2': 'inputLine', '#E5EDF7': 'line', '#E2EAF5': 'line', '#DAE4F0': 'line', '#C6D3E7': 'muted',
   '#E8EEF7': 'blueTint', '#FDEAEA': 'dangerTint', '#FFF0D6': 'amberTint', '#784A00': 'amberText',

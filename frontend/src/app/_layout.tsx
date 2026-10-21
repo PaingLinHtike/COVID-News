@@ -43,10 +43,10 @@ export default function RootLayout() {
 
 function ThemedApplication() {
   const { resolvedMode, palette } = useAppTheme();
-  return <>
+  return <View style={{ flex: 1, backgroundColor: palette.bg }}>
     <StatusBar barStyle={resolvedMode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.bg} />
     <AuthProvider><SessionLayout /></AuthProvider>
-  </>;
+  </View>;
 }
 
 function SessionLayout() {
@@ -68,7 +68,7 @@ function AuthenticatedNavigator() {
 
 function Navigator({ signedIn, onboarded }: { signedIn: boolean; onboarded: boolean }) {
   const { palette } = useAppTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg } }}>
+  return <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: palette.bg } }}>
     <Stack.Screen name="index" />
     <Stack.Protected guard={!signedIn}>
       <Stack.Screen name="sign-in" /><Stack.Screen name="sign-up" />

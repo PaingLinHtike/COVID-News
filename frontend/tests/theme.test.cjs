@@ -49,4 +49,6 @@ test('dark theme maps shared light colors without changing white icon color', ()
   assert.equal(themeModule.resolveThemeColor('#F8FAFC', themeModule.darkPalette, 'backgroundColor'), themeModule.darkPalette.bg);
   assert.equal(themeModule.resolveThemeColor('#FFFFFF', themeModule.darkPalette, 'backgroundColor'), themeModule.darkPalette.surface);
   assert.equal(themeModule.resolveThemeColor('#FFFFFF', themeModule.darkPalette, 'color'), '#FFFFFF');
+  assert.equal(themeModule.resolveThemeColor('#142D4E', themeModule.darkPalette, 'color'), themeModule.darkPalette.navy);
+  assert.equal(themeModule.resolveThemeColor('#142D4E', themeModule.darkPalette, 'backgroundColor'), themeModule.darkPalette.accentNavy);
 });

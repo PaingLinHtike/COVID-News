@@ -13,6 +13,7 @@ function applyAdminTheme(theme, persist = false) {
         } catch (error) {
             // Keep the selected theme for this page when storage is unavailable.
         }
+        document.cookie = `covid_admin_theme=${nextTheme}; Path=/; Max-Age=31536000; SameSite=Lax`;
     }
 
     document.querySelectorAll('[data-theme-toggle]').forEach(button => {
