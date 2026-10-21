@@ -33,12 +33,22 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\Dashboar
         Route::post('sources', [$controller, 'saveSource'])->name('source.store');
         Route::get('sources/{source}/edit', [$controller, 'sourceForm'])->name('source.edit');
         Route::put('sources/{source}', [$controller, 'saveSource'])->name('source.update');
+        Route::delete('sources/{source}', [$controller, 'deleteSource'])->name('source.delete');
         Route::post('sources/{source}/toggle', [$controller, 'toggleSource'])->name('source.toggle');
         Route::post('fetch', [$controller, 'fetch'])->middleware('throttle:2,1')->name('fetch');
         Route::get('articles', [$controller, 'articles'])->name('articles');
         Route::get('articles/{article}/edit', [$controller, 'articleForm'])->name('article.edit');
         Route::put('articles/{article}', [$controller, 'saveArticle'])->name('article.update');
+        Route::delete('articles/{article}', [$controller, 'deleteArticle'])->name('article.delete');
         Route::post('articles/{article}/reindex', [$controller, 'retryIndex'])->middleware('throttle:10,1')->name('article.reindex');
         Route::get('activity', [$controller, 'activity'])->name('activity');
+        // Browser chat uses the existing user-owned conversation service with
+        // the dashboard session and web CSRF protection (no exposed API token).
+        $chat = \App\Http\Controllers\Api\ChatController::class;
+        Route::view('chat', 'admin.chat')->name('chat');
+        Route::get('chat/conversations', [$chat, 'conversations'])->name('chat.conversations');
+        Route::post('chat/messages', [$chat, 'send'])->middleware('throttle:20,1')->name('chat.send');
+        Route::patch('chat/conversations/{sessionId}', [$chat, 'renameConversation'])->name('chat.rename');
+        Route::delete('chat/conversations/{sessionId}', [$chat, 'clearSession'])->name('chat.delete');
     });
 });

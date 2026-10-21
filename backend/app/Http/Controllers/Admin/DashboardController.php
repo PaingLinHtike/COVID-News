@@ -31,7 +31,10 @@ class DashboardController extends Controller
     {
         $filters = $request->validate(['q'=>'nullable|string|max:150', 'status'=>'nullable|in:pending,approved,rejected,superseded,all']);
         $status = $filters['status'] ?? 'pending';
-        $query = NewsCandidate::with('source')->latest();
+        // Keep revision bookkeeping internally, but do not offer obsolete copies
+        // for review. Old bookmarked filters fall back to the visible list.
+        if ($status === 'superseded') $status = 'all';
+        $query = NewsCandidate::with('source')->where('status', '!=', 'superseded')->latest();
         if ($status !== 'all') $query->where('status', $status);
         $this->search($query, $filters['q'] ?? '');
         $candidates = $query->paginate(15)->withQueryString();
@@ -41,7 +44,8 @@ class DashboardController extends Controller
     public function candidate(NewsCandidate $candidate)
     {
         $candidate->load('source');
-        return view('admin.candidate', compact('candidate'));
+        $publishedArticle = $candidate->published_article_id ? Article::find($candidate->published_article_id) : null;
+        return view('admin.candidate', compact('candidate', 'publishedArticle'));
     }
 
     public function review(Request $request, NewsCandidate $candidate, ArticleApproval $approval)
@@ -88,7 +92,7 @@ class DashboardController extends Controller
     public function fetch(Request $request)
     {
         $data = $request->validate(['source_id'=>'nullable|integer|exists:news_sources,id']);
-        $query = NewsSource::where('is_active', true)->whereNotNull('feed_url');
+        $query = NewsSource::where('is_active', true)->whereNotNull('feed_url')->where('feed_url', '<>', '');
         if (!empty($data['source_id'])) $query->where('id', $data['source_id']);
         $ids = $query->pluck('id');
         if ($ids->isEmpty()) return back()->with('notice', 'Enable a source with a feed address before fetching news.');
@@ -99,6 +103,17 @@ class DashboardController extends Controller
             }
         });
         return redirect()->route('admin.activity')->with('success', $ids->count().' source(s) queued. Keep the News queue terminal running, then refresh this page to see import results.');
+    }
+
+    public function deleteSource(Request $request, NewsSource $source)
+    {
+        DB::transaction(function () use ($source, $request) {
+            $locked = NewsSource::lockForUpdate()->findOrFail($source->id);
+            $locked->update(['is_active'=>false]);
+            $locked->delete();
+            AdminAudit::record($request->user('web'), 'source.deleted', 'source', (string)$locked->id);
+        });
+        return redirect()->route('admin.sources')->with('success', 'Source removed. Future collection stops. Existing articles, review items and history are kept. Add the same website again to restore the source.');
     }
 
     public function articles(Request $request)
@@ -128,8 +143,7 @@ class DashboardController extends Controller
             'title'=>'required|string|max:500', 'summary'=>'nullable|string|max:10000',
             'content'=>'nullable|string|max:500000', 'author'=>'nullable|string|max:255',
             'published_at'=>'nullable|date|before_or_equal:now', 'status'=>'required|in:published,archived',
-            'content_status'=>'nullable|in:current,historical,superseded',
-            'superseded_by_article_id'=>'nullable|uuid|exists:articles,id|not_in:'.$article->id,
+            'content_status'=>'nullable|in:current,historical',
             'category_ids'=>'required|array|min:1', 'category_ids.*'=>'integer|exists:categories,id',
             'section'=>'nullable|in:trending,editor_pick', 'rank'=>'nullable|required_with:section|integer|min:1|max:100',
         ]);
@@ -145,7 +159,9 @@ class DashboardController extends Controller
                 'author'=>$normalized['author'], 'published_at'=>$normalized['source_published_at'],
                 'content_hash'=>$normalized['content_hash'], 'status'=>$data['status'], 'rag_indexed_at'=>null, 'index_error'=>null,
                 'content_status'=>$data['content_status'] ?? $locked->content_status,
-                'superseded_by_article_id'=>($data['content_status'] ?? $locked->content_status) === 'superseded' ? ($data['superseded_by_article_id'] ?? null) : null,
+                // The simplified editor only offers current/historical. Keep legacy
+                // metadata when classification is omitted; clear it when changed.
+                'superseded_by_article_id'=>isset($data['content_status']) ? null : $locked->superseded_by_article_id,
             ])->save();
             $pivot = [];
             foreach (array_values(array_unique($data['category_ids'])) as $i=>$id) $pivot[$id] = ['is_primary'=>$i === 0, 'created_at'=>now()];
@@ -172,18 +188,29 @@ class DashboardController extends Controller
         return back()->with('success', 'RAG synchronization queued. Keep FastAPI and the News queue running.');
     }
 
+    public function deleteArticle(Request $request, Article $article)
+    {
+        DB::transaction(function () use ($article, $request) {
+            $locked = Article::lockForUpdate()->findOrFail($article->id);
+            $locked->update(['status'=>'archived', 'rag_indexed_at'=>null, 'index_error'=>null]);
+            $locked->delete();
+            DB::table('featured_articles')->where('article_id', $locked->id)->delete();
+            // Retain the row so an offline FastAPI service can retry vector removal.
+            NewsTask::enqueue('index', $locked->id);
+            AdminAudit::record($request->user('web'), 'article.deleted', 'article', $locked->id);
+        });
+        return redirect()->route('admin.articles')->with('success', 'Article removed from the news API. Refresh Expo to see the change. Removal from AI search is queued; keep FastAPI and the News queue running. A recoverable database copy is kept.');
+    }
+
     public function activity()
     {
         $runs = DB::table('ingestion_runs')->join('news_sources', 'news_sources.id', '=', 'ingestion_runs.source_id')
             ->select('ingestion_runs.*','news_sources.name as source_name')->orderByDesc('ingestion_runs.created_at')->paginate(15, ['*'], 'imports')->withQueryString();
         $actions = DB::table('admin_activity_logs')->leftJoin('users', 'users.id', '=', 'admin_activity_logs.user_id')
             ->select('admin_activity_logs.*','users.name as actor')->orderByDesc('admin_activity_logs.id')->paginate(15, ['*'], 'actions')->withQueryString();
-        $telegramReviews = DB::table('article_reviews')->join('telegram_admins', 'telegram_admins.id', '=', 'article_reviews.telegram_admin_id')
-            ->join('news_candidates', 'news_candidates.id', '=', 'article_reviews.candidate_id')
-            ->select('article_reviews.decision','article_reviews.reviewed_at','telegram_admins.display_name','news_candidates.title')->orderByDesc('reviewed_at')->limit(10)->get();
         $queued = DB::table('jobs')->where('queue', 'news')->count();
         $failed = DB::table('failed_jobs')->where('queue', 'news')->count();
-        return view('admin.activity', compact('runs','actions','telegramReviews','queued','failed'));
+        return view('admin.activity', compact('runs','actions','queued','failed'));
     }
 
     private function search($query, string $text): void

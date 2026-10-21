@@ -158,13 +158,13 @@ class KnowledgeCsvImporter
     private function source(string $name, string $url): NewsSource
     {
         $domain = strtolower((string) parse_url($url, PHP_URL_HOST));
-        $existing = NewsSource::where('domain', $domain)->lockForUpdate()->first();
+        $existing = NewsSource::withTrashed()->where('domain', $domain)->lockForUpdate()->first();
         if ($existing) return $existing;
 
         $baseSlug = Str::slug($name) ?: Str::slug($domain);
         $slug = mb_substr($baseSlug, 0, 145);
         $suffix = 1;
-        while (NewsSource::where('slug', $slug)->exists()) {
+        while (NewsSource::withTrashed()->where('slug', $slug)->exists()) {
             $slug = mb_substr($baseSlug, 0, 140).'-'.$suffix++;
         }
         return NewsSource::create([

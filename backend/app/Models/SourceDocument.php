@@ -18,7 +18,7 @@ class SourceDocument extends Model
 
     public function source()
     {
-        return $this->belongsTo(NewsSource::class);
+        return $this->belongsTo(NewsSource::class)->withTrashed();
     }
 
     public function entries()

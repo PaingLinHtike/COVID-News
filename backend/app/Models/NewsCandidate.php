@@ -7,5 +7,5 @@ class NewsCandidate extends Model
     protected $keyType = 'string';
     protected $guarded = [];
     protected $casts = ['source_published_at' => 'datetime', 'fetched_at' => 'datetime', 'content_fetched_at' => 'datetime'];
-    public function source() { return $this->belongsTo(NewsSource::class, 'source_id'); }
+    public function source() { return $this->belongsTo(NewsSource::class, 'source_id')->withTrashed(); }
 }

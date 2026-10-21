@@ -74,11 +74,11 @@ class HistoricalNewsImporter
                         $created = DB::transaction(function () use ($data, $raw, $categoryId, $provider, $identity) {
                             $domain = strtolower(parse_url($data['canonical_url'], PHP_URL_HOST));
                             // CSV sources are never automatically enabled for scheduled fetching.
-                            $source = NewsSource::firstOrCreate(['domain'=>$domain], [
+                            $source = NewsSource::withTrashed()->firstOrCreate(['domain'=>$domain], [
                                 'name'=>mb_substr($raw['source_name'],0,150), 'slug'=>'csv-'.substr(hash('sha256',$domain),0,24),
                                 'website_url'=>'https://'.$domain, 'feed_url'=>null, 'source_type'=>'publisher', 'is_active'=>false,
                             ]);
-                            NewsSource::whereKey($source->id)->lockForUpdate()->first();
+                            NewsSource::withTrashed()->whereKey($source->id)->lockForUpdate()->first();
                             if ($this->exists($data['url_hash'], $identity)) return false;
                             $id = (string)Str::uuid();
                             $publishedAt = $data['source_published_at'];

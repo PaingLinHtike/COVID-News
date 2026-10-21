@@ -9,8 +9,13 @@ class EnsureDashboardAdmin
 {
     public function handle($request, Closure $next)
     {
-        if (!Auth::guard('web')->check()) return redirect()->route('admin.login');
+        if (!Auth::guard('web')->check()) {
+            return $request->expectsJson()
+                ? response()->json(['message'=>'Please sign in again to continue.'], 401)
+                : redirect()->route('admin.login');
+        }
         abort_unless(Auth::guard('web')->user()->is_admin, 403, 'Administrator access is required.');
+        Auth::shouldUse('web');
         return $next($request);
     }
 }

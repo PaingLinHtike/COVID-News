@@ -1,5 +1,6 @@
 @php
 $paths = [
+    'chat'=>'M21 11a8 8 0 0 1-8 8H7l-4 3V11a8 8 0 0 1 18 0 M7 10h10 M7 14h6',
     'grid'=>'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     'review'=>'M9 5H5v16h14V5h-4 M9 3h6v4H9z M8 14l3 3 5-6',
     'article'=>'M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h4',

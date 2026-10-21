@@ -14,7 +14,8 @@ class ArticleApproval
         abort_unless(in_array($decision, ['approved','rejected'], true), 422);
         return DB::transaction(function () use ($id, $decision, $admin, $updateId) {
             $sourceId = NewsCandidate::findOrFail($id)->source_id;
-            NewsSource::lockForUpdate()->findOrFail($sourceId);
+            // Removing a collection source does not erase already collected review items.
+            NewsSource::withTrashed()->lockForUpdate()->findOrFail($sourceId);
             $candidate = NewsCandidate::lockForUpdate()->findOrFail($id);
             if ($candidate->status !== 'pending') return $candidate;
             if ($decision === 'approved') {

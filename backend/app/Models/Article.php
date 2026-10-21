@@ -9,7 +9,7 @@ class Article extends Model
     protected $keyType = 'string';
     protected $guarded = [];
     protected $casts = ['published_at' => 'datetime', 'source_updated_at' => 'datetime', 'approved_at' => 'datetime', 'rag_indexed_at' => 'datetime', 'fetched_at' => 'datetime'];
-    public function source() { return $this->belongsTo(NewsSource::class, 'source_id'); }
+    public function source() { return $this->belongsTo(NewsSource::class, 'source_id')->withTrashed(); }
     public function categories() { return $this->belongsToMany(Category::class)->withPivot('is_primary'); }
     public static function recentCutoff() { return now('UTC')->startOfDay()->subDays(90); }
     public function scopePublished($query)

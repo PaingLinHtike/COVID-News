@@ -35,6 +35,10 @@ function harness({ confirmation = true, withNavigation = true, storage = new Map
     const menu = new Element(), sidebar = new Element(), dialog = new Element();
     const cancel = new Element(), confirm = new Element(), message = new Element(), button = new Element(), themeToggle = new Element();
     const form = new Element(), document = new Element(), window = new Element();
+    const filterForm = new Element(), statusFilter = new Element(), indexFilter = new Element(), editSelect = new Element();
+    let filterSubmissions = 0;
+    filterForm.requestSubmit = () => { filterSubmissions++; };
+    statusFilter.form = indexFilter.form = filterForm;
     if (confirmation) form.dataset.confirm = 'Publish this article?';
     let submissions = 0;
     form.querySelectorAll = () => [button];
@@ -44,14 +48,66 @@ function harness({ confirmation = true, withNavigation = true, storage = new Map
     dialog.querySelector = selector => selector === '[data-cancel]' ? cancel : confirm;
     document.querySelector = () => withNavigation ? menu : null;
     document.getElementById = id => ({sidebar:withNavigation ? sidebar : null,'confirm-dialog':dialog,'confirm-message':message}[id]);
-    document.querySelectorAll = selector => selector === '[data-theme-toggle]' ? [themeToggle] : selector === 'form[method="POST"]' || form.dataset.submitting ? [form] : [];
+    document.querySelectorAll = selector => {
+        if (selector === '[data-theme-toggle]') return [themeToggle];
+        if (selector === 'form[data-auto-filter] select') return [statusFilter, indexFilter];
+        if (selector === 'form[method="POST"]') return [form];
+        if (selector === 'form[data-submitting]' && form.dataset.submitting) return [form];
+        return [];
+    };
     document.documentElement = { dataset:{ theme:initialTheme }, style:{} };
     document.cookie = cookie;
     window.confirm = () => true;
     window.localStorage = { getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value) };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/admin-assets/dashboard.js'),'utf8'), { document, window });
-    return {menu,sidebar,dialog,cancel,confirm,message,form,document,window,button,themeToggle,storage,submissions:()=>submissions};
+    return {menu,sidebar,dialog,cancel,confirm,message,form,document,window,button,themeToggle,storage,
+        filterForm,statusFilter,indexFilter,editSelect,filterSubmissions:()=>filterSubmissions,submissions:()=>submissions};
 }
+
+test('each list dropdown immediately submits the same GET form; editor selects do not', () => {
+    const h = harness();
+    h.statusFilter.emit('change');
+    assert.equal(h.filterSubmissions(), 1);
+    h.indexFilter.emit('change');
+    assert.equal(h.filterSubmissions(), 2);
+    h.editSelect.emit('change');
+    assert.equal(h.filterSubmissions(), 2);
+    assert.equal(h.submissions(), 0);
+});
+
+test('list filters retain search, reset pagination, and no longer offer Apply filters', () => {
+    for (const view of ['articles','candidates']) {
+        const template = fs.readFileSync(path.join(__dirname, `../../resources/views/admin/${view}.blade.php`), 'utf8');
+        assert.match(template, /method="GET" action="\{\{ route\('admin\.(articles|candidates)'\) \}\}" data-auto-filter/);
+        assert.match(template, /name="q"/);
+        assert.doesNotMatch(template, /name="page"|Apply filters/);
+    }
+    const candidates = fs.readFileSync(path.join(__dirname, '../../resources/views/admin/candidates.blade.php'), 'utf8');
+    assert.doesNotMatch(candidates, /superseded/i);
+});
+
+test('delete actions require confirmation and cancellation does not submit', () => {
+    const h = harness();
+    h.form.dataset.confirm = 'Delete this article? A recoverable copy is kept.';
+    h.form.requestSubmit();
+    assert.equal(h.message.textContent, h.form.dataset.confirm);
+    assert.equal(h.submissions(), 0);
+    h.cancel.emit('click');
+    assert.equal(h.submissions(), 0);
+    h.form.requestSubmit();
+    h.confirm.emit('click');
+    assert.equal(h.submissions(), 1);
+    h.form.requestSubmit();
+    assert.equal(h.submissions(), 1);
+});
+
+test('delete forms use CSRF-protected DELETE method overrides', () => {
+    for (const view of ['sources','partials/delete-article']) {
+        const template = fs.readFileSync(path.join(__dirname, `../../resources/views/admin/${view}.blade.php`), 'utf8');
+        assert.match(template, /data-confirm=/);
+        assert.match(template, /@csrf\s+@method\('DELETE'\)/);
+    }
+});
 
 test('dark theme survives page refreshes and route navigation', () => {
     const storage = new Map();

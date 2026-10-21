@@ -3,9 +3,11 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Overview') · COVID News Admin</title>
     <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}?v={{ filemtime(public_path('admin-assets/dashboard.css')) }}">
     <script src="{{ asset('admin-assets/dashboard.js') }}?v={{ filemtime(public_path('admin-assets/dashboard.js')) }}" defer></script>
+    @stack('scripts')
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -13,7 +15,7 @@
     <a class="brand" href="{{ route('admin.overview') }}"><span class="brand-mark">+</span><span>COVID<span class="brand-light">NEWS</span><small>EDITORIAL WORKSPACE</small></span></a>
     <p class="nav-label">WORKSPACE</p>
     <nav class="nav-links">
-        @foreach([['admin.overview','grid','Overview','admin.overview'],['admin.candidates','review','Review queue','admin.candidate*'],['admin.articles','article','Articles','admin.article*'],['admin.sources','source','News sources','admin.source*'],['admin.activity','activity','Activity & logs','admin.activity']] as $item)
+        @foreach([['admin.overview','grid','Overview','admin.overview'],['admin.candidates','review','Review queue','admin.candidate*'],['admin.articles','article','Articles','admin.article*'],['admin.sources','source','News sources','admin.source*'],['admin.chat','chat','Ask COVID AI','admin.chat*'],['admin.activity','activity','Activity & logs','admin.activity']] as $item)
         <a href="{{ route($item[0]) }}" class="nav-link {{ request()->routeIs($item[3]) ? 'active' : '' }}" @if(request()->routeIs($item[3])) aria-current="page" @endif>@include('admin.partials.icon',['name'=>$item[1]])<span>{{ $item[2] }}</span></a>
         @endforeach
     </nav>

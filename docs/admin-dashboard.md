@@ -1,5 +1,19 @@
 # COVID News Admin Dashboard
 
+## News controls and admin chat
+
+- **News sources → Fetch all enabled sources** queues every enabled, undeleted source with a feed address, including sources outside the current search/page. Disabled sources are skipped. Results appear in Activity & logs; new items still require review. Keep the News queue running.
+- **Articles → Refresh articles** reloads the current list while keeping its search, filters and page. It does not fetch news or restart indexing.
+- Admin list search inputs no longer contain magnifying-glass icons.
+- **Ask COVID AI** uses the same Laravel/FastAPI RAG service as Expo. It supports new conversations, saved account history, rename/delete, source links, loading feedback and retry. It follows the admin light/dark theme and adapts to small screens.
+- History belongs to the signed-in account. Using that same account in Expo shares its history; other users' conversations remain private. Chat answers questions; it cannot approve, publish or delete news.
+- The browser uses the admin session and CSRF protection. No RAG token is placed in the browser. Chat requires Laravel and FastAPI; news indexing also requires the News queue.
+- Keep the chat page open until an answer finishes. Successful exchanges are saved in PostgreSQL and restored on return. Failed questions offer a retry with the same request ID to avoid duplicating a saved answer. This does not add a durable background chat worker.
+
+After installation, run `php artisan optimize:clear` from `backend`, restart with **Ctrl + Shift + B**, and hard-refresh the dashboard. No new chat database migration or package installation is required for this addition (existing chat tables are reused). Other pending source-deletion changes have their own migration.
+
+Manual check: fetch all enabled sources and verify disabled sources do not run; refresh Articles with a filter selected; open Ask COVID AI, send a question, inspect source links, reload the page, rename and delete a conversation. Repeat in dark mode and at a narrow window width.
+
 The web dashboard lives inside the existing Laravel backend at `/admin`. It shares PostgreSQL, the news importer, candidate review service, and RAG indexing queue with the existing Telegram bot. No separate frontend server, JavaScript framework, CDN, or npm build is required for the dashboard. Its CSS, SVG icons, and JavaScript are served locally.
 
 ## Branches and preservation
@@ -74,7 +88,7 @@ Start PostgreSQL, open the project root in Cursor, press **Ctrl+Shift+B**, then 
 2. **Sources:** Open **News sources → Add news source**. Enter a real public HTTPS RSS/Atom feed, select its format and type, then enable it. Full-content capture is optional and requires permission from the publisher. Save; edit; disable and re-enable it. Invalid URLs should show a validation message.
 3. **Fetch:** Choose **Fetch now** on the source or **Fetch latest news** for all active sources. The request queues quickly; the News queue terminal performs fetching. Open **Activity & logs → Refresh activity** to see completed/failed runs. No candidates can also mean the feed contains no new COVID-related entries or all entries are duplicates.
 4. **Review:** Open **Review queue**. Read the candidate and original publication date. Open the original source if only a summary was captured. Approve one and reject another. Only the approved candidate should create a published article and an index job. Reviewing it twice must not duplicate publication.
-5. **Expo:** Refresh the app's news feed. The approved article should appear according to the existing API/category filters; a rejected candidate must not appear. This feature does not redesign Expo or add historical-feed filtering. Admin dates and “over 90 days” notices are informational, not an automatic currency policy.
+5. **Expo:** Refresh or leave and reopen the app's news screen. Approved articles appear according to their categories and dates; rejected candidates do not appear. Home's latest/trending sections require current articles within the 90-day window. Older, historical and superseded articles stay in historical/search results, not Home's current-news sections.
 6. **RAG:** Keep FastAPI and News queue running. Refresh **Articles** and check indexing status. If it fails, fix service connectivity/token configuration and use **Retry synchronization**. It should become **Indexed** after successful processing.
 7. **Edit:** Open **Articles → Manage**. Change the summary or category and save. Confirm the content changes in Expo after refresh. Save queues RAG synchronization too.
 8. **Archive:** Change visibility to **Archived / hidden** and save. The article immediately disappears from the public article API; vector removal completes asynchronously. Keep workers running until it completes. Previously fetched client data may persist until refresh. Republish only if appropriate.
@@ -116,6 +130,51 @@ In the implementation environment PHP/Composer are unavailable, so these Laravel
 - The pre-existing news worker timeout is 180 seconds; very large feeds/full-text imports can exceed it. A killed job may leave a `running` ingestion record until operational recovery; partial inserts are deduplicated on a subsequent run. Use narrower feeds and inspect worker output for timeouts. A source's last-fetch timestamp records an attempt, not necessarily success.
 - Failed job counts are not a live health check. Inspect the News queue terminal and use existing Laravel CLI retry tools after addressing the cause. The UI does not expose raw failed-job payloads, which can contain sensitive data.
 - Approve/reject actions have confirmation dialogs with JavaScript and remain standard server-validated, CSRF-protected forms. Source text is displayed escaped, not as raw HTML. Admin login is throttled and sessions are regenerated on login and invalidated on logout.
-- There is intentionally no permanent-delete button; archive preserves recovery and review history.
+- Delete buttons perform recoverable removal, not permanent database destruction. See the deletion rules below. Archive remains available when you want to hide an article while keeping it in the normal admin article list.
 - No new realtime server is required; refresh shows the latest counts/statuses.
 - Before public hosting, upgrade the old Laravel/PHP dependency combination to a supported version, use HTTPS and `SESSION_SECURE_COOKIE=true`, restrict administrator access, and configure supervised workers/scheduler. Do not expose this development server to the internet as production hosting.
+
+## Safe deletion and immediate filters
+
+After downloading this update, stop services, back up PostgreSQL, then run from `backend`:
+
+```bat
+php artisan migrate
+php artisan view:clear
+```
+
+The new migration adds the nullable `news_sources.deleted_at` field. It does not delete existing records. No new dependencies are required. Restart the project with **Ctrl+Shift+B** and refresh the dashboard with **Ctrl+F5**.
+
+| Control | Result |
+| --- | --- |
+| News sources → Delete source | Asks for confirmation, stops future collection and removes the source from the source list. Existing articles, review candidates, source attribution, knowledge references and logs remain. Already downloaded content is not erased. |
+| Add a previously removed website | Restores that domain's source record with the settings you submit. Existing article links keep working. |
+| Articles → Delete article | Asks for confirmation, hides the article from public API results and the admin article list, removes featured placement, and queues vector removal. A recoverable database record remains; there is no article restore button yet. |
+| Articles → Archived / hidden | Hides the article from Expo and queues vector removal, but keeps it available in the normal admin list for later editing/republication. |
+| Review queue / Articles dropdown | Applies immediately and starts at the first result page, retaining the other filters and typed search. Search or Enter submits typed words. Editor dropdowns still require Save changes. |
+
+The Review queue no longer offers a Superseded filter or lists replaced candidate copies. Internal revision tracking remains, so an older candidate cannot overwrite the newer version. The article editor offers only automatic-by-date and historical classifications, without a replacement-ID field. Existing superseded records open with Historical selected; saving converts that article to historical and clears its replacement link. No bulk data conversion runs during deployment.
+
+Activity & logs shows import results and the dashboard audit trail. The Recent Telegram reviews section and its database query have been removed. The optional bot and its stored review history remain available.
+
+### Test on your laptop
+
+Use disposable test sources/articles, not valuable content. The new delete actions do not run automatically during deployment.
+
+1. Change each list dropdown. Results should refresh without an Apply filters button; typing a search still works.
+2. Click Delete source, then Cancel: nothing should change. Confirm on a test source: it disappears, while its existing published article still opens in Expo and in the dashboard.
+3. Add that same website again: the source returns without a duplicate source record.
+4. Click Delete article, then Cancel: it stays. Confirm on a test article: it disappears from Articles, Home, category/search and Saved results after those screens reload. A direct link should show "Article unavailable".
+5. Keep FastAPI and News queue running until removal completes. Vector removal targets only that article, not unrelated articles or your CSV Q&A vectors. Old chat messages are not rewritten or erased.
+6. Check Activity & logs for Source Deleted / Article Deleted. If removal fails, fix the service/token problem, then run `php artisan news:retry-index` from `backend`; the command includes deleted articles. There is no deleted-article retry/restore screen yet.
+7. Edit a published test article's title, text and category. Reopen it in Expo to see the changes. A relevant new chat question can use the updated text after AI synchronization completes.
+
+### Plain-language guide
+
+- **Added to AI search:** make little pieces of the article, turn them into number-based meaning labels (embeddings), and put them in Chroma's searchable storage. When asked a question, retrieval finds relevant pieces and the AI uses them to answer. Approval queues this process; it does not mean the process has finished. `src/ingestion/news_index.py` does article chunking, embedding and vector updates; `src/retrieval/retriever.py` searches; `src/chat/chatbot.py` connects retrieval to answer generation.
+- **Historical questions:** old articles are normally used for explicitly historical questions. Being indexed does not guarantee an article is selected for every question. The initial historical-news CSV display import is separate and does not automatically index unless the indexing option/workflow is used.
+- **Content classification:** Automatic uses the publication date and the 90-day window. Historical keeps the article out of latest news. The editor no longer asks for replacement guidance or an article ID.
+- **AI search synchronization:** update the chatbot's searchable copy after editing, or remove that copy after archiving/deleting. It needs FastAPI and the News queue. It does not train the language model again or alter past conversation answers.
+- **Import history:** a collection report, not a publication report. Each row is one attempt to check one source. New candidates are waiting for approval; skipped items may be duplicates, unrelated to COVID, or no longer eligible; invalid items could not be processed. Completed does not mean articles were approved or indexed. Running can also be a stale record after an interrupted job, not proof that a worker is alive.
+
+Admin changes are not live push notifications to Expo. News screens fetch data on focus/refresh. Existing screen data can remain until reloaded; existing chat text remains even after the underlying article changes. Queue counts do not prove worker health. Dashboard filters, theme choices and log browsing do not modify reader content.

@@ -47,6 +47,11 @@ document.querySelectorAll('[data-theme-toggle]').forEach(button => {
     });
 });
 
+// Only list filters auto-submit. Editing a source/article still requires Save.
+document.querySelectorAll('form[data-auto-filter] select').forEach(select => {
+    select.addEventListener('change', () => select.form.requestSubmit());
+});
+
 // Small progressive enhancements: all ordinary forms work without JavaScript.
 document.querySelectorAll('[data-password-reveal]').forEach(button => {
     const input = document.getElementById(button.getAttribute('aria-controls'));

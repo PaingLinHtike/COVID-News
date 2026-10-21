@@ -209,6 +209,17 @@ class AdminDashboardTest extends TestCase
         $this->assertDatabaseMissing('news_sources', ['name'=>'Unsafe']);
     }
 
+    public function test_fetch_all_only_queues_enabled_sources_with_feed_addresses(): void
+    {
+        foreach ([['off',false,'https://off.example/feed'],['empty',true,''],['missing',true,null]] as [$slug,$enabled,$feed]) {
+            NewsSource::create(['name'=>$slug,'slug'=>$slug,'domain'=>$slug.'.example','website_url'=>'https://'.$slug.'.example',
+                'feed_url'=>$feed,'feed_format'=>'rss','source_type'=>'publisher','is_active'=>$enabled]);
+        }
+        $this->actingAs($this->admin, 'web')->post('/admin/fetch')->assertRedirect('/admin/activity');
+        $this->assertDatabaseCount('jobs',1);
+        $this->assertDatabaseHas('admin_activity_logs',['action'=>'source.fetch_queued','subject_id'=>(string)$this->source->id]);
+    }
+
     public function test_fetch_job_uses_existing_importer_and_skips_disabled_sources(): void
     {
         $client = $this->mock(SafeFeedClient::class);
@@ -278,5 +289,126 @@ class AdminDashboardTest extends TestCase
         ])->assertStatus(409);
         $this->assertEquals('draft', $article->fresh()->status);
         $this->assertDatabaseCount('jobs',1);
+    }
+
+    public function test_delete_endpoints_require_admin_access_and_csrf(): void
+    {
+        $article = $this->article();
+        foreach (['/admin/sources/'.$this->source->id, '/admin/articles/'.$article->id] as $url) {
+            $this->delete($url)->assertRedirect('/admin/login');
+        }
+        $this->actingAs(User::factory()->create(), 'web');
+        $this->delete('/admin/sources/'.$this->source->id)->assertForbidden();
+        $this->delete('/admin/articles/'.$article->id)->assertForbidden();
+        $this->app->instance(\App\Http\Middleware\VerifyCsrfToken::class,
+            new class($this->app, $this->app['encrypter']) extends \App\Http\Middleware\VerifyCsrfToken {
+                protected function runningUnitTests() { return false; }
+            });
+        $this->actingAs($this->admin, 'web');
+        $this->delete('/admin/sources/'.$this->source->id)->assertStatus(419);
+        $this->delete('/admin/articles/'.$article->id)->assertStatus(419);
+        $this->assertNotNull(Article::find($article->id));
+        $this->assertNotNull(NewsSource::find($this->source->id));
+    }
+
+    public function test_removing_source_keeps_articles_provenance_and_reviews_but_stops_fetching(): void
+    {
+        $article = $this->article();
+        $pending = $this->candidate('pending-after-removal');
+        $this->actingAs($this->admin, 'web')->delete('/admin/sources/'.$this->source->id)->assertRedirect('/admin/sources');
+        $this->assertNull(NewsSource::find($this->source->id));
+        $removed = NewsSource::withTrashed()->findOrFail($this->source->id);
+        $this->assertTrue($removed->trashed());
+        $this->assertFalse($removed->is_active);
+        $this->assertEquals('Example Health', $article->fresh()->source->name);
+        $this->get('/admin/articles/'.$article->id.'/edit')->assertOk();
+        $this->get('/admin/candidates/'.$pending->id)->assertOk();
+        $this->get('/admin/activity')->assertOk()->assertSee('Source Deleted');
+        $this->get('/admin/sources')->assertOk()->assertDontSee('Example Health');
+        $importer = $this->mock(NewsImporter::class);
+        $importer->shouldNotReceive('run');
+        (new FetchNewsSource($removed->id))->handle($importer);
+        $this->post('/admin/fetch', ['source_id'=>$removed->id])->assertSessionHas('notice');
+        // Removing a source does not retroactively reject items already received.
+        $this->post('/admin/candidates/'.$pending->id.'/review', ['decision'=>'approved'])->assertRedirect();
+        $this->withToken($this->admin->createToken('test')->plainTextToken)
+            ->getJson('/api/articles/'.$article->id)->assertOk()->assertJsonPath('data.source.name', 'Example Health');
+    }
+
+    public function test_adding_removed_website_restores_source_without_duplicating_it(): void
+    {
+        $this->actingAs($this->admin, 'web')->delete('/admin/sources/'.$this->source->id)->assertRedirect();
+        $count = NewsSource::withTrashed()->count();
+        $this->post('/admin/sources', [
+            'name'=>'Example restored', 'website_url'=>'https://example.org/', 'feed_url'=>'https://example.org/new-feed',
+            'feed_format'=>'rss', 'source_type'=>'health_agency', 'is_active'=>1,
+        ])->assertRedirect('/admin/sources/'.$this->source->id.'/edit');
+        $restored = NewsSource::findOrFail($this->source->id);
+        $this->assertSame($count, NewsSource::withTrashed()->count());
+        $this->assertEquals('Example restored', $restored->name);
+        $this->assertTrue($restored->is_active);
+    }
+
+    public function test_article_delete_hides_from_expo_and_removes_only_its_vectors(): void
+    {
+        $article = $this->article();
+        $article->update(['published_at'=>now()->subDay(), 'rag_indexed_at'=>now()]);
+        DB::table('featured_articles')->insert(['article_id'=>$article->id, 'section'=>'trending', 'rank'=>1, 'starts_at'=>now(), 'created_at'=>now(), 'updated_at'=>now()]);
+        $this->actingAs($this->admin, 'web')->delete('/admin/articles/'.$article->id)->assertRedirect('/admin/articles');
+        $this->assertNull(Article::find($article->id));
+        $removed = Article::withTrashed()->findOrFail($article->id);
+        $this->assertTrue($removed->trashed());
+        $this->assertDatabaseMissing('featured_articles', ['article_id'=>$article->id]);
+        $this->assertDatabaseHas('admin_activity_logs', ['action'=>'article.deleted','subject_id'=>$article->id]);
+        $this->assertDatabaseCount('jobs', 2);
+        $this->delete('/admin/articles/'.$article->id)->assertNotFound();
+        $this->assertDatabaseCount('jobs', 2);
+        $candidate = NewsCandidate::where('published_article_id', $article->id)->firstOrFail();
+        $this->get('/admin/candidates/'.$candidate->id)->assertOk()->assertSee('The published article was removed.')->assertDontSee('Manage published article');
+        $this->withToken($this->admin->createToken('reader-test')->plainTextToken);
+        foreach (['', '?section=latest', '?section=trending', '?scope=historical', '?ids='.$article->id] as $query) {
+            $this->getJson('/api/articles'.$query)->assertOk()->assertJsonCount(0, 'data');
+        }
+        $this->getJson('/api/articles/'.$article->id)->assertNotFound();
+        config(['services.rag.url'=>'http://rag.test', 'services.rag.ingest_token'=>'test-only-token']);
+        Http::fake(['rag.test/*'=>Http::response(['status'=>'ok'])]);
+        // Even a stale pre-delete index job now removes instead of re-publishing.
+        (new NewsTask('index', $article->id))->handle(app(TelegramClient::class));
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE' && $request->url() === 'http://rag.test/api/articles/'.$article->id);
+        Http::assertNotSent(fn ($request) => $request->method() === 'PUT');
+    }
+
+    public function test_review_filters_hide_replaced_copies_without_removing_revision_history(): void
+    {
+        $old = $this->candidate('obsolete-copy');
+        $old->update(['status'=>'superseded']);
+        $current = $this->candidate('latest-copy');
+        $this->actingAs($this->admin, 'web');
+        foreach (['all','superseded'] as $status) {
+            $this->get('/admin/candidates?status='.$status)->assertOk()
+                ->assertSee($current->title)->assertDontSee($old->title)
+                ->assertDontSee('Apply filters')->assertDontSee('value="superseded"', false);
+        }
+        $this->assertDatabaseHas('news_candidates', ['id'=>$old->id, 'status'=>'superseded']);
+        $this->post('/admin/candidates/'.$old->id.'/review', ['decision'=>'approved'])->assertRedirect();
+        $this->assertDatabaseCount('articles', 0);
+    }
+
+    public function test_admin_edits_are_returned_by_expo_api_and_archiving_hides_article(): void
+    {
+        $article = $this->article();
+        $category = Category::where('slug','vaccines')->firstOrFail();
+        $data = ['title'=>'Updated COVID vaccine story', 'summary'=>'Updated summary for Expo', 'content'=>'Updated full text',
+            'published_at'=>now()->subDay()->toDateTimeString(), 'status'=>'published', 'content_status'=>'current',
+            'category_ids'=>[$category->id], 'section'=>'trending', 'rank'=>1];
+        $this->actingAs($this->admin, 'web')->put('/admin/articles/'.$article->id, $data)->assertRedirect();
+        $this->withToken($this->admin->createToken('reader-edits')->plainTextToken);
+        $this->getJson('/api/articles/'.$article->id)->assertOk()
+            ->assertJsonPath('data.title', $data['title'])->assertJsonPath('data.content', $data['content'])
+            ->assertJsonPath('data.categories.0.slug', 'vaccines')->assertJsonPath('data.content_status','current');
+        $this->getJson('/api/articles?section=trending&category=vaccines')->assertOk()->assertJsonPath('data.0.id', $article->id);
+        $this->put('/admin/articles/'.$article->id, array_merge($data, ['status'=>'archived']))->assertRedirect();
+        $this->getJson('/api/articles/'.$article->id)->assertNotFound();
+        $this->getJson('/api/articles?section=trending')->assertOk()->assertJsonCount(0, 'data');
     }
 }

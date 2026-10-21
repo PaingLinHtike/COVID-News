@@ -40,8 +40,8 @@ class NewsImporter
                         }
                     }
                     $created = DB::transaction(function () use ($source, $data, $id, $contentFetchedAt, $contentFetchError) {
-                        $locked = NewsSource::lockForUpdate()->findOrFail($source->id);
-                        if (!$locked->is_active || $locked->feed_url !== $source->feed_url || $locked->feed_format !== $source->feed_format) return false;
+                        $locked = NewsSource::lockForUpdate()->find($source->id);
+                        if (!$locked || !$locked->is_active || $locked->feed_url !== $source->feed_url || $locked->feed_format !== $source->feed_format) return false;
                         // Serialize URL revisions across sources too; unique DB key is the final race guard.
                         if (NewsCandidate::where('url_hash',$data['url_hash'])->where('content_hash',$data['content_hash'])->exists()) return false;
                         NewsCandidate::where('url_hash',$data['url_hash'])->where('status','pending')->update(['status'=>'superseded','updated_at'=>now()]);
