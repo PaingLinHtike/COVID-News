@@ -4,6 +4,7 @@ namespace App\Services\News;
 use App\Models\{Article, Category, NewsCandidate, NewsSource};
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class HistoricalNewsImporter
@@ -19,10 +20,22 @@ class HistoricalNewsImporter
             $header = fgetcsv($handle, 0, ',', '"', '');
             if (!$header) throw new \RuntimeException('CSV is empty.');
             $header = array_map(fn ($v) => trim((string)$v, "\xEF\xBB\xBF \t\r\n"), $header);
+            // The supplied project dataset has this exact typo. Do not guess other headers.
+            $warnings = [];
+            if (in_array('ztitle', $header, true)) {
+                if (in_array('title', $header, true)) throw new \RuntimeException('CSV contains both title and ztitle. Keep only title.');
+                $header = array_map(fn ($v) => $v === 'ztitle' ? 'title' : $v, $header);
+                $warnings[] = 'Recognized ztitle as title. The original CSV was not changed.';
+            }
             if (count(array_unique($header)) !== count($header) || array_diff(self::COLUMNS, $header)) {
                 throw new \RuntimeException('Required unique CSV headers: '.implode(', ', self::COLUMNS));
             }
-            $report = ['seen'=>0,'ready'=>0,'created'=>0,'duplicates'=>0,'future'=>0,'invalid'=>0,'historical'=>0,'recent'=>0,'issues'=>[]];
+            if (!Schema::hasColumns('articles', ['import_identity', 'publisher_name', 'content_status'])) {
+                throw new \RuntimeException('Run php artisan migrate before previewing or importing historical news.');
+            }
+            $categories = Category::where('is_active', true)->get()->keyBy('slug');
+            if ($categories->isEmpty()) throw new \RuntimeException('No enabled categories. Run php artisan db:seed --class=NewsSeeder first.');
+            $report = ['seen'=>0,'ready'=>0,'created'=>0,'duplicates'=>0,'future'=>0,'invalid'=>0,'historical'=>0,'recent'=>0,'issues'=>[], 'warnings'=>$warnings, 'groups'=>[]];
             $seenUrls = []; $seenIdentities = [];
             while (($values = fgetcsv($handle, 0, ',', '"', '')) !== false) {
                 if (count($values) === 1 && trim((string)$values[0]) === '') continue;
@@ -34,7 +47,7 @@ class HistoricalNewsImporter
                         if (!mb_check_encoding((string)$value, 'UTF-8')) throw new \RuntimeException('Use UTF-8 encoding.');
                         $raw[$key] = trim((string)$value);
                     }
-                    foreach (['title'=>500,'summary'=>10000,'content'=>500000,'author'=>255,'source_name'=>500,'source_type'=>50,'external_id'=>500] as $key=>$max) {
+                    foreach (['title'=>500,'summary'=>50000,'content'=>500000,'author'=>10000,'source_name'=>500,'source_type'=>50,'external_id'=>500] as $key=>$max) {
                         if (mb_strlen($raw[$key]) > $max) throw new \RuntimeException($key.' exceeds '.$max.' characters; review this row rather than truncating it.');
                     }
                     if (!$raw['source_name'] || !$raw['source_type']) throw new \RuntimeException('Source name and provider are required.');
@@ -48,8 +61,9 @@ class HistoricalNewsImporter
                         continue;
                     }
                     $category = Str::slug($raw['category_name']);
-                    if (!Category::where('slug',$category)->where('is_active',true)->exists()) throw new \RuntimeException('Unknown category: '.$raw['category_name'].'. Map it to an existing category first.');
-                    $data = app(FeedParser::class)->normalize($raw);
+                    if (!$categories->has($category)) throw new \RuntimeException('Unknown or disabled category: '.$raw['category_name'].'. Seed or enable the category before retrying.');
+                    $categoryId = $categories->get($category)->id;
+                    $data = app(FeedParser::class)->normalize($raw, true);
                     $provider = Str::lower($raw['source_type']);
                     $identity = $this->identity($provider, $raw['external_id'], $data['canonical_url']);
                     if (isset($seenUrls[$data['url_hash']]) || isset($seenIdentities[$identity]) || $this->exists($data['url_hash'], $identity)) {
@@ -57,7 +71,7 @@ class HistoricalNewsImporter
                         continue;
                     }
                     if (!$preview) {
-                        $created = DB::transaction(function () use ($data, $raw, $category, $provider, $identity) {
+                        $created = DB::transaction(function () use ($data, $raw, $categoryId, $provider, $identity) {
                             $domain = strtolower(parse_url($data['canonical_url'], PHP_URL_HOST));
                             // CSV sources are never automatically enabled for scheduled fetching.
                             $source = NewsSource::firstOrCreate(['domain'=>$domain], [
@@ -77,7 +91,6 @@ class HistoricalNewsImporter
                                 'publisher_name'=>$raw['source_name'], 'provider'=>$provider,
                                 'external_id'=>$raw['external_id'] ?: null, 'import_identity'=>$identity,
                             ]);
-                            $categoryId = Category::where('slug',$category)->where('is_active',true)->firstOrFail()->id;
                             $article->categories()->attach($categoryId, ['is_primary'=>true,'created_at'=>now()]);
                             // Initial scope is Expo display. RAG synchronization remains a separate operation.
                             return true;
@@ -87,12 +100,23 @@ class HistoricalNewsImporter
                     }
                     $seenUrls[$data['url_hash']] = true; $seenIdentities[$identity] = true;
                     $report['ready']++;
-                    $report[$date->lt(Article::recentCutoff()) ? 'historical' : 'recent']++;
+                    $age = $date->lt(Article::recentCutoff()) ? 'historical' : 'recent';
+                    $report[$age]++;
+                    $groupKey = $category.':'.$date->year;
+                    if (!isset($report['groups'][$groupKey])) $report['groups'][$groupKey] = [
+                        'category'=>$categories->get($category)->name, 'year'=>$date->year, 'historical'=>0, 'recent'=>0,
+                    ];
+                    $report['groups'][$groupKey][$age]++;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    // Database failures are not bad CSV rows. Never print SQL bindings or credentials.
+                    throw new \RuntimeException('Database operation failed at CSV record '.$row.' after '.$report['created'].' articles were created. Check the database connection and run php artisan migrate, then retry the same file; existing records will be skipped.');
                 } catch (\Throwable $e) {
                     $report['invalid']++;
-                    $this->issue($report, $row, $e instanceof \Illuminate\Database\QueryException ? 'Database rejected this row; check server logs and retry safely.' : $e->getMessage());
+                    $this->issue($report, $row, $e->getMessage());
                 }
             }
+            ksort($report['groups']);
+            $report['groups'] = array_values($report['groups']);
             return ['preview'=>$preview] + $report;
         } finally { fclose($handle); }
     }

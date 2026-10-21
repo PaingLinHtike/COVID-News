@@ -13,8 +13,8 @@ There is no CSV upload page/API, CSV batch dashboard, or CSV approval queue in t
 | Screen | Behavior |
 | --- | --- |
 | Home: Latest / Trending / Editor's pick | Approved, published articles dated within the last 90 days, not explicitly historical or superseded. A featured rank cannot override the date rule. |
-| Explore and Search | All / Latest / Historical filters and a publication-year selector. Newest first. |
-| Category | Latest updates followed by **Historical articles**. |
+| Explore and Search | Combined category, All / Latest / Historical and publication-year filters. Newest first. |
+| Category | Latest updates followed by **Historical articles**, with a year selector for historical coverage. |
 | Article details | Original date, publisher, source-update date when supplied, classification badge, and a historical/superseded warning. A published replacement can be linked. |
 | Saved | Both recent and historical articles, with classification badges. |
 | Ask COVID AI | Recent approved articles and eligible non-historical reviewed Q&A by default. Historical material is allowed for explicit historical questions, with dated context. |
@@ -47,14 +47,16 @@ The date cutoff is midnight UTC 90 days before today, inclusive for Latest. Age 
 
 ## One-time historical-news setup
 
-Use an absolute path on your laptop. Replace the example path with the real location.
+The file in this project is `data/raw/covid_articles.csv`. Merely copying it into that folder does **not** import it. Run the setup command below from `backend`. An absolute path is also supported.
+
+Before importing, back up PostgreSQL and run `php artisan migrate`, `php artisan db:seed --class=NewsSeeder`, and `php artisan optimize:clear`. The additional author-column migration preserves long research-paper author lists; do not use `migrate:fresh`.
 
 ### 1. Preview without changing the database
 
 From `backend`:
 
 ```bat
-php artisan news:seed-history "C:\path\covid_articles.csv" --preview
+php artisan news:seed-history "..\data\raw\covid_articles.csv" --preview
 ```
 
 Required unique headers (UTF-8 CSV):
@@ -66,8 +68,8 @@ title,summary,content,author,source_name,category_name,published_at,url,source_t
 | Field | Meaning / validation |
 | --- | --- |
 | `title` | Required, up to 500 characters. |
-| `summary`, `content` | At least one must contain text. Maximum 10,000 / 500,000 characters. Plain text is stored after removing HTML. |
-| `author` | Optional, up to 255 characters. Overlong rows are reported, not silently truncated. |
+| `summary`, `content` | At least one must contain text. Maximum 50,000 / 500,000 characters for this developer CSV setup. Plain text is stored after removing HTML. |
+| `author` | Optional, up to 10,000 characters. Full research-team bylines are stored in a text column, without the old 255-character truncation. |
 | `source_name` | Publisher/journal displayed to readers, up to 500 characters. |
 | `source_type` | Data provider identifier such as `pmc`, `europe_pmc`, `who`, `guardian`, or `cdc`. This is distinct from the journal/publisher. |
 | `category_name` | An existing enabled category name/slug: Vaccines, Variants, Treatments, Research, Public Health, Long COVID, Prevention. Map other names before importing. |
@@ -75,28 +77,42 @@ title,summary,content,author,source_name,category_name,published_at,url,source_t
 | `url` | Canonical public HTTPS article URL. Tracking parameters are normalized. |
 | `external_id` | Provider-specific ID when available; may be blank. |
 
-The report lists ready, historical, recent, duplicate, invalid, and future-dated rows. A mixed CSV is allowed: dates determine where records appear. A historical filename does not make every record historical.
+The supplied `covid_articles(1).csv` uses `ztitle` instead of `title`. The importer recognizes this exact alias with a warning and does not change the file. Other unknown headers still fail validation; a file containing both `title` and `ztitle` is rejected as ambiguous.
+
+The report lists ready, historical, recent, duplicate, invalid, and future-dated rows, followed by new eligible article counts per category/year. A mixed CSV is allowed: dates determine where records appear. A historical filename does not make every record historical. Preview writes nothing: run again **without `--preview`** to publish the dataset.
 
 Inspect invalid/future rows before continuing. Dates rejected as future are **not stored** and can be corrected and retried. At most the first 100 issue details are printed per run. Duplicate detection uses canonical URL, provider + external ID, and shared PMC IDs across PMC/Europe PMC. Existing articles and candidates are never overwritten by a setup retry.
 
 ### 2. Load the existing dataset directly for Expo
 
 ```bat
-php artisan news:seed-history "C:\path\covid_articles.csv"
+php artisan news:seed-history "..\data\raw\covid_articles.csv"
 ```
 
 Run this after checking your existing dataset. It writes valid records directly as published articles, links their categories, and marks them accepted for this developer-controlled setup. There is no per-article approval step for this CSV. Readers can see them on their next Expo refresh.
 
 The setup does not queue RAG indexing or Telegram notifications. New CSV-only sources are disabled for scheduled fetching. Re-running the same file skips existing identities/URLs, so an interrupted setup can be retried. The summary appears in the terminal; there is no stored CSV batch workflow. Run one setup command at a time.
 
+Invalid rows return a nonzero exit code with record numbers. Database errors stop the command rather than misreporting every row as invalid; articles already imported remain safe to retry. Existing candidate URLs are skipped to preserve the separate feed-review workflow; approve those candidates through the existing admin/Telegram tools if appropriate. Existing hidden/deleted articles are not republished by rerunning the import.
+
 ### 3. Verify in Expo
 
-1. Refresh Explore and select **Historical** and the article's year.
-2. Open its category and find **Historical articles**.
+1. Refresh Explore, select **All**, **All years**, and **All categories** to see the entire eligible dataset. Check **Showing X of Y articles**. The API returns 20 per page; **Load more articles** reaches the rest, not a two-article sample.
+2. Select **Historical**, choose a category and year (for example Research / 2021). Open a category to find **Historical articles** and its own year selector. Recent articles remain under Latest, not Historical.
 3. Open details: check the publication date, publisher, warning, and original link.
 4. Save the article: Saved should display its classification badge.
 5. Verify an old article does not appear in Home's Latest/Trending sections—even if featured by an admin.
 6. If the file contains a genuinely recent record, check that Latest includes it. Future-dated rows must not appear anywhere publicly.
+
+### If Expo still shows only two articles
+
+1. Read the terminal summary. `created = 0` in preview is expected; run the command without `--preview`. If all rows are duplicates, existing published rows should already be available, but candidate/hidden/deleted duplicates will not be made public by this command.
+2. Check migrations and enabled categories. Unknown/disabled categories are reported instead of guessed.
+3. Check `frontend/.env` points to the Laravel instance using the same PostgreSQL database you just imported into. Restart Expo after changing `EXPO_PUBLIC_API_URL`. Do not share passwords or your `.env` contents.
+4. Reset to All / All years / All categories, then tap Refresh news. This should show the API's total, not the CSV's raw row count.
+5. If it still shows two, send the import summary and any error messages (without secrets). The CSV alone cannot tell us what is in your laptop's database.
+
+Read-only audit of the supplied file: 1,903 rows across 2020–2026 and seven existing categories. The original header typo blocks import; 89 author lists and three summaries exceeded the previous limits. Six rows have dates after 21 October 2026. Duplicate articles, future dates, and existing review/visibility decisions mean the number published is not necessarily 1,903. The command's report is authoritative for your database and run date.
 
 ## Separate chatbot behavior
 

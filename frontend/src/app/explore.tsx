@@ -5,13 +5,16 @@ import { AppText, commonStyles, palette, Screen, SearchField, SectionTitle } fro
 import { StatusPanel, OfflineBanner } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
 import { NewsFilters, newsScopeQuery, type NewsScope } from '@/components/news-filters';
+import { FormSelect } from '@/components/account-form';
 import { useNewsResource } from '@/hooks/use-news';
 import { fetchCategories } from '@/services/news-api';
 export default function ExploreScreen() {
   const params = useLocalSearchParams<{ scope?: string }>();
   const [scope, setScope] = useState<NewsScope>(params.scope === 'historical' ? 'historical' : 'all');
   const [year, setYear] = useState('All years');
+  const [categoryName, setCategoryName] = useState('All categories');
   const state = useNewsResource(useCallback((signal: AbortSignal) => fetchCategories(signal), []));
+  const categorySlug = state.data?.find((c) => c.name === categoryName)?.slug;
   return <Screen activeTab="explore">
     <AppText weight="extraBold" style={commonStyles.pageTitle}>Explore</AppText><SearchField placeholder="Search news and topics" />
     <OfflineBanner /><SectionTitle title="COVID-19 categories" />
@@ -24,7 +27,8 @@ export default function ExploreScreen() {
     </View>
     <SectionTitle title={scope === 'historical' ? 'Historical articles' : scope === 'latest' ? 'Latest stories' : 'All stories'} />
     <NewsFilters scope={scope} year={year} onScope={setScope} onYear={setYear} />
-    <NewsFeed query={newsScopeQuery(scope, year)} emptyMessage="No articles match these filters. Try another year or choose All." />
+    <FormSelect label="Category" icon="sliders" value={categoryName} options={['All categories', ...(state.data ?? []).map((c) => c.name)]} onChange={setCategoryName} />
+    <NewsFeed query={newsScopeQuery(scope, year) + (categorySlug ? '&category=' + encodeURIComponent(categorySlug) : '')} emptyMessage="No articles match these filters. Try another category or year, or choose All." />
   </Screen>;
 }
 

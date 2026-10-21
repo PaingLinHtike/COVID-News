@@ -27,13 +27,14 @@ class HistoricalNewsTest extends TestCase
         foreach ($this->files as $file) if (is_file($file)) unlink($file);
         parent::tearDown();
     }
-    private function csv(array $overrides): string
+    private function csv(array $overrides, string $titleHeader = 'title'): string
     {
         $file = tempnam(sys_get_temp_dir(), 'news-history-test-'); $this->files[]=$file;
         $base=['title'=>'Fictional COVID study','summary'=>'Fictional test data only.','content'=>'Full text.','author'=>'Test author',
             'source_name'=>'Example journal','category_name'=>'Research','published_at'=>'2021-03-15','url'=>'https://example.org/paper',
             'source_type'=>'example','external_id'=>'test-1'];
-        $handle=fopen($file,'wb'); fputcsv($handle,array_keys($base),',','"','');
+        $header = array_keys($base); $header[0] = $titleHeader;
+        $handle=fopen($file,'wb'); fputcsv($handle,$header,',','"','');
         foreach ($overrides as $row) fputcsv($handle,array_values(array_replace($base,$row)),',','"','');
         fclose($handle); return $file;
     }
@@ -115,5 +116,71 @@ class HistoricalNewsTest extends TestCase
         $this->assertDatabaseCount('articles',0);
         $this->artisan('news:seed-history',['file'=>$file])->assertExitCode(0);
         $this->assertDatabaseCount('articles',1);
+    }
+
+    public function test_project_csv_header_and_long_research_metadata_are_imported_without_truncation(): void
+    {
+        $author = str_repeat('Researcher name; ', 90);
+        $summary = str_repeat('Historical study summary. ', 800);
+        $file = $this->csv([['author'=>$author, 'summary'=>$summary]], 'ztitle');
+        $before = hash_file('sha256', $file);
+        $importer = app(HistoricalNewsImporter::class);
+        $preview = $importer->run($file, true);
+        $this->assertEquals(1, $preview['ready']);
+        $this->assertEquals(0, $preview['invalid']);
+        $this->assertCount(1, $preview['warnings']);
+        $this->assertDatabaseCount('articles', 0);
+        $result = $importer->run($file, false);
+        $this->assertEquals(1, $result['created']);
+        $this->assertSame(trim($author), Article::firstOrFail()->author);
+        $this->assertSame(trim($summary), Article::firstOrFail()->summary);
+        $this->assertSame([['category'=>'Research','year'=>2021,'historical'=>1,'recent'=>0]], $result['groups']);
+        $this->assertSame($before, hash_file('sha256', $file));
+        $this->assertEquals(1, $importer->run($file, false)['duplicates']);
+        // Live feed candidates still use their existing, bounded VARCHAR author field.
+        $feed = app(\App\Services\News\FeedParser::class)->normalize([
+            'title'=>'Example', 'summary'=>$summary, 'author'=>$author, 'url'=>'https://example.org/feed',
+        ]);
+        $this->assertEquals(255, mb_strlen($feed['author']));
+        $this->assertEquals(10000, mb_strlen($feed['summary']));
+    }
+
+    public function test_all_imported_articles_are_reachable_by_category_year_and_pagination(): void
+    {
+        $rows = [];
+        for ($i = 0; $i < 45; $i++) $rows[] = [
+            'title'=>'Study '.$i, 'url'=>'https://example.org/history/'.$i, 'external_id'=>'history-'.$i,
+            'published_at'=>'2021-03-15', 'category_name'=>'Research',
+        ];
+        $rows[] = ['url'=>'https://example.org/2020', 'external_id'=>'2020', 'published_at'=>'2020-01-01'];
+        $rows[] = ['url'=>'https://example.org/vaccine', 'external_id'=>'vaccine', 'category_name'=>'Vaccines'];
+        $r = app(HistoricalNewsImporter::class)->run($this->csv($rows), false);
+        $this->assertEquals(47, $r['created']);
+        $user = User::factory()->create(); $this->withToken($user->createToken('mobile-session')->plainTextToken);
+        $ids = [];
+        foreach ([1=>20, 2=>20, 3=>5] as $page=>$count) {
+            $response = $this->getJson('/api/articles?scope=historical&category=research&year=2021&page='.$page)
+                ->assertOk()->assertJsonCount($count, 'data')->assertJsonPath('meta.total',45)->assertJsonPath('meta.last_page',3);
+            $ids = array_merge($ids, array_column($response->json('data'), 'id'));
+        }
+        $this->assertCount(45, array_unique($ids));
+        $this->getJson('/api/categories/research/articles?scope=historical&year=2020')->assertOk()->assertJsonPath('meta.total',1);
+        $this->getJson('/api/articles?scope=historical&category=vaccines&year=2021')->assertOk()->assertJsonPath('meta.total',1);
+        $this->getJson('/api/articles?scope=historical&year=2022')->assertOk()->assertJsonPath('meta.total',0);
+    }
+
+    public function test_invalid_rows_cause_a_nonzero_exit_instead_of_a_success_message(): void
+    {
+        $file = $this->csv([['category_name'=>'Not a category']]);
+        $this->artisan('news:seed-history', ['file'=>$file])->assertExitCode(1);
+        $this->assertDatabaseCount('articles', 0);
+    }
+
+    public function test_unknown_headers_are_not_guessed(): void
+    {
+        $file = $this->csv([[]], 'headline_typo');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Required unique CSV headers');
+        app(HistoricalNewsImporter::class)->run($file, false);
     }
 }

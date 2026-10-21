@@ -21,6 +21,7 @@ export function NewsFeed({ query = '', emptyMessage = 'No approved articles are 
   const { page, error, loading, refresh, loadMore } = useArticleFeed(query);
   return <View style={{ gap: 16 }}>
     <FormButton title="Refresh news" secondary disabled={loading} onPress={refresh} />
+    {page ? <AppText color={palette.muted} accessibilityLiveRegion="polite">Showing {page.data.length} of {page.meta.total} articles</AppText> : null}
     {error ? <StatusPanel title="Could not load news" message={error} action="Retry" onAction={refresh} /> : null}
     {horizontal ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
       {page?.data.map((article, index) => <Pressable key={article.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/article', params: { id: article.id } })} style={{ width: 237 }}>
@@ -34,6 +35,6 @@ export function NewsFeed({ query = '', emptyMessage = 'No approved articles are 
     </ScrollView> : page?.data.map((article) => <ArticleCard key={article.id} article={article} />)}
     {loading ? <ActivityIndicator color={palette.blue} accessibilityLabel="Loading news" /> : null}
     {!loading && !error && !page?.data.length ? <StatusPanel title="No articles" message={emptyMessage} /> : null}
-    {page && page.meta.page < page.meta.last_page ? <FormButton title="Load more" secondary disabled={loading} onPress={loadMore} /> : null}
+    {page && page.meta.page < page.meta.last_page ? <FormButton title={loading ? 'Loading more…' : 'Load more articles'} secondary disabled={loading} onPress={loadMore} /> : null}
   </View>;
 }

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { AppText, commonStyles, palette, Screen, SectionTitle } from '@/components/covid-ui';
 import { BackButton, FormButton } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
+import { PublicationYearFilter, newsScopeQuery } from '@/components/news-filters';
 import { fetchCategories } from '@/services/news-api';
 import { useNewsResource } from '@/hooks/use-news';
 export function generateStaticParams() {
@@ -12,6 +13,7 @@ export function generateStaticParams() {
 }
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const [year, setYear] = useState('All years');
   const state = useNewsResource(useCallback((signal: AbortSignal) => fetchCategories(signal), []));
   const category = state.data?.find((c) => c.slug === slug);
   return <Screen activeTab="explore">
@@ -25,7 +27,8 @@ export default function CategoryScreen() {
       <SectionTitle title="Latest updates" />
       <NewsFeed query={'scope=latest&category=' + encodeURIComponent(slug)} emptyMessage="No recent updates in this category. Explore historical articles below." />
       <SectionTitle title="Historical articles" />
-      <NewsFeed query={'scope=historical&category=' + encodeURIComponent(slug)} emptyMessage="No historical articles in this category yet." />
+      <PublicationYearFilter year={year} onYear={setYear} />
+      <NewsFeed query={newsScopeQuery('historical', year) + '&category=' + encodeURIComponent(slug)} emptyMessage="No historical articles in this category for the selected year. Try All years." />
     </> : null}
   </Screen>;
 }

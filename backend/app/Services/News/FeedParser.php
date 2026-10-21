@@ -40,11 +40,11 @@ class FeedParser
         } finally { libxml_clear_errors(); libxml_use_internal_errors($prior); }
     }
 
-    public function normalize(array $item): array
+    public function normalize(array $item, bool $historicalDataset = false): array
     {
         $plain = fn ($v) => trim(html_entity_decode(strip_tags(is_string($v) ? $v : ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $title = mb_substr($plain($item['title'] ?? ''), 0, 500);
-        $summary = mb_substr($plain($item['summary'] ?? ''), 0, 10000);
+        $summary = mb_substr($plain($item['summary'] ?? ''), 0, $historicalDataset ? 50000 : 10000);
         $content = mb_substr($plain($item['content'] ?? ''), 0, 500000);
         if (!$title || (!$summary && !$content)) throw new \RuntimeException('Missing title or text.');
         $url = SafeFeedClient::canonical((string)($item['url'] ?? ''));
@@ -56,7 +56,7 @@ class FeedParser
         if (!empty($item['image_url'])) { try { $image = SafeFeedClient::canonical($item['image_url']); } catch (\Throwable $e) {} }
         $data = ['canonical_url' => $url, 'url_hash' => hash('sha256', $url), 'title' => $title,
             'summary' => $summary ?: null, 'content' => $content ?: null,
-            'author' => mb_substr($plain($item['author'] ?? ''), 0, 255) ?: null,
+            'author' => mb_substr($plain($item['author'] ?? ''), 0, $historicalDataset ? 10000 : 255) ?: null,
             'image_url' => $image, 'source_published_at' => $date];
         $data['content_hash'] = hash('sha256', json_encode([$title, $summary, $content, $data['author'], $image, $date ? $date->toIso8601String() : null]));
         return $data;

@@ -6,7 +6,7 @@ const { loadSource } = require('./load-source.cjs');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 const native = { View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator' };
 const ui = { AppText: 'AppText', Screen: 'Screen', SearchField: 'SearchField', SectionTitle: 'SectionTitle', commonStyles: {}, palette: {} };
-const filters = { NewsFilters: 'NewsFilters', newsScopeQuery: (scope, year) => 'scope=' + scope + (year === 'All years' ? '' : '&year=' + year) };
+const filters = { NewsFilters: 'NewsFilters', PublicationYearFilter: 'PublicationYearFilter', newsScopeQuery: (scope, year) => 'scope=' + scope + (year === 'All years' ? '' : '&year=' + year) };
 
 test('news response preserves historical status, publisher and replacement information', () => {
   const { parseArticle } = loadSource('src/services/news-api.ts', { './api': { api: {} } });
@@ -41,7 +41,8 @@ test('Explore opens historical articles from Home and changes the feed when filt
     'react-native': native, 'expo-router': { router: {}, useLocalSearchParams: () => ({ scope: 'historical' }) },
     '@/components/covid-ui': ui, '@/components/status-panel': { StatusPanel: 'StatusPanel', OfflineBanner: 'OfflineBanner' },
     '@/components/news-feed': { NewsFeed: 'NewsFeed' }, '@/components/news-filters': filters,
-    '@/hooks/use-news': { useNewsResource: () => ({ data: [] }) }, '@/services/news-api': { fetchCategories() {} },
+    '@/components/account-form': { FormSelect: 'FormSelect' },
+    '@/hooks/use-news': { useNewsResource: () => ({ data: [{ id: 1, name: 'Research', slug: 'research' }] }) }, '@/services/news-api': { fetchCategories() {} },
   }).default;
   let renderer;
   await act(async () => { renderer = create(React.createElement(Screen)); });
@@ -51,6 +52,12 @@ test('Explore opens historical articles from Home and changes the feed when filt
   assert.equal(renderer.root.findByType('NewsFeed').props.query, 'scope=historical&year=2021');
   act(() => renderer.root.findByType('NewsFilters').props.onScope('all'));
   assert.equal(renderer.root.findByType('NewsFeed').props.query, 'scope=all&year=2021');
+  act(() => renderer.root.findByType('FormSelect').props.onChange('Research'));
+  assert.equal(renderer.root.findByType('NewsFeed').props.query, 'scope=all&year=2021&category=research');
+  act(() => renderer.root.findByType('NewsFilters').props.onScope('historical'));
+  assert.equal(renderer.root.findByType('NewsFeed').props.query, 'scope=historical&year=2021&category=research');
+  act(() => renderer.root.findByType('FormSelect').props.onChange('All categories'));
+  assert.equal(renderer.root.findByType('NewsFeed').props.query, 'scope=historical&year=2021');
   act(() => renderer.unmount());
 });
 
@@ -59,6 +66,7 @@ test('category screens separate latest updates from Historical articles', async 
     'react-native': native, 'expo-router': { router: {}, useLocalSearchParams: () => ({ slug: 'research' }) },
     '@/components/covid-ui': ui, '@/components/account-form': { BackButton: 'BackButton', FormButton: 'FormButton' },
     '@/components/status-panel': { StatusPanel: 'StatusPanel' }, '@/components/news-feed': { NewsFeed: 'NewsFeed' },
+    '@/components/news-filters': filters,
     '@/hooks/use-news': { useNewsResource: () => ({ data: [{ slug: 'research', name: 'Research' }] }) },
     '@/services/news-api': { fetchCategories() {} },
   }).default;
@@ -66,5 +74,25 @@ test('category screens separate latest updates from Historical articles', async 
   await act(async () => { renderer = create(React.createElement(Screen)); });
   assert.deepEqual(renderer.root.findAllByType('NewsFeed').map((feed) => feed.props.query), ['scope=latest&category=research', 'scope=historical&category=research']);
   assert.deepEqual(renderer.root.findAllByType('SectionTitle').map((title) => title.props.title), ['Latest updates', 'Historical articles']);
+  act(() => renderer.root.findByType('PublicationYearFilter').props.onYear('2020'));
+  assert.deepEqual(renderer.root.findAllByType('NewsFeed').map((feed) => feed.props.query), ['scope=latest&category=research', 'scope=historical&year=2020&category=research']);
+  act(() => renderer.unmount());
+});
+
+test('feed displays the full matching total and lets readers load remaining pages', async () => {
+  let loaded = 0;
+  const { NewsFeed } = loadSource('src/components/news-feed.tsx', {
+    'react-native': { ...native, ScrollView: 'ScrollView' }, 'expo-router': { router: {} }, 'expo-image': { Image: 'Image' },
+    './covid-ui': { ...ui, NewsCard: 'NewsCard', Thumbnail: 'Thumbnail' }, './account-form': { FormButton: 'FormButton' },
+    './status-panel': { StatusPanel: 'StatusPanel' }, '@/services/news-api': { articleDate: () => '2021' },
+    '@/hooks/use-news': { useArticleFeed: () => ({ page: { data: [], meta: { page: 1, last_page: 96, total: 1903 } }, loading: false, loadMore: () => loaded++, refresh() {} }) },
+  });
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(NewsFeed)); });
+  const count = renderer.root.findAllByType('AppText').find((node) => node.props.accessibilityLiveRegion === 'polite');
+  assert.equal(count.props.children.join(''), 'Showing 0 of 1903 articles');
+  const more = renderer.root.findAllByType('FormButton').find((node) => node.props.title === 'Load more articles');
+  act(() => more.props.onPress());
+  assert.equal(loaded, 1);
   act(() => renderer.unmount());
 });
