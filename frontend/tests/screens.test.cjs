@@ -5,7 +5,8 @@ const { create, act } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 const native = { View: 'View', Pressable: 'Pressable', StatusBar: 'StatusBar', ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: (value) => value } };
-const ui = { AppText: 'AppText', AppIcon: 'AppIcon', palette: {} };
+const theme = { mode: 'light', resolvedMode: 'light', palette: {}, setMode: async () => {} };
+const ui = { AppText: 'AppText', AppIcon: 'AppIcon', palette: {}, useAppTheme: () => theme };
 const passThrough = ({ children }) => children;
 
 test('route guards expose auth first, then onboarding, and remove all private screens on logout', async () => {
@@ -17,6 +18,7 @@ test('route guards expose auth first, then onboarding, and remove all private sc
     'react-native': native, 'expo-router': { Stack }, 'expo-font': { useFonts: () => [true, null] },
     'expo-splash-screen': { preventAutoHideAsync() {}, hideAsync() {} },
     '@/components/covid-ui': ui, '@/components/account-form': { FormButton: 'FormButton' },
+    '@/context/theme': { ThemeProvider: passThrough, useAppTheme: () => theme },
     '@/context/auth': { AuthProvider: passThrough, useAuth: () => ({ user, loading: false }) },
     '@/context/preferences': { PreferencesProvider: passThrough, usePreferences: () => ({ preferences: { onboardingComplete: onboarded } }) },
     '@/context/chat': { ChatProvider: passThrough },
@@ -46,6 +48,7 @@ test('sign-up blocks mismatched confirmation, disables submission while pending,
   forms.isEmail = (value) => /^[^@]+@[^@]+\.[^@]+$/.test(value);
   const SignUp = loadSource('src/app/sign-up.tsx', {
     'react-native': native, 'expo-router': { router: {} }, '@/components/covid-ui': ui, '@/components/account-form': forms,
+    '@/context/theme': { useThemedStyles: (styles) => styles },
     '@/context/auth': { useAuth: () => ({ register: () => { calls++; return new Promise((_, reject) => { rejectRequest = reject; }); } }) },
   }).default;
   let renderer;

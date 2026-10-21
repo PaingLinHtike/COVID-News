@@ -4,6 +4,7 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>@yield('title', 'Overview') · COVID News Admin</title>
+    @include('admin.partials.theme-script')
     <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}">
     <script src="{{ asset('admin-assets/dashboard.js') }}" defer></script>
 </head>
@@ -23,7 +24,7 @@
 <div class="workspace">
     <header class="topbar">
         <div class="topbar-left"><button type="button" class="icon-button menu-button" data-menu aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">@include('admin.partials.icon',['name'=>'menu'])</button><span class="breadcrumb">Workspace <span>/</span> <strong>@yield('title', 'Overview')</strong></span></div>
-        <div class="topbar-right"><span class="admin-label">Administrator</span><span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth('web')->user()->name,0,1)) }}</span><span class="user-name">{{ auth('web')->user()->name }}</span><form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="icon-button logout" aria-label="Sign out" title="Sign out">@include('admin.partials.icon',['name'=>'logout'])</button></form></div>
+        <div class="topbar-right"><button type="button" class="icon-button theme-toggle" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="theme-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M20.2 15.2A8.2 8.2 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><span class="admin-label">Administrator</span><span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth('web')->user()->name,0,1)) }}</span><span class="user-name">{{ auth('web')->user()->name }}</span><form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="icon-button logout" aria-label="Sign out" title="Sign out">@include('admin.partials.icon',['name'=>'logout'])</button></form></div>
     </header>
     <main id="main" tabindex="-1">
         <div class="page-heading"><div><p class="eyebrow">COVID-19 NEWS ADMIN</p><h1>@yield('heading', 'Your newsroom at a glance')</h1><p class="subtitle">@yield('description', 'Review trusted information. Keep your community informed.')</p></div><div class="heading-actions">@yield('actions')</div></div>

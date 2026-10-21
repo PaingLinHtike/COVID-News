@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppIcon, AppText, commonStyles, palette, Screen, Thumbnail } from '@/components/covid-ui';
+import { AppIcon, AppText, commonStyles as staticCommonStyles, palette, Screen, Thumbnail, useAppTheme } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { articleDate, fetchArticle, type NewsArticle } from '@/services/news-api';
 import { useNewsResource } from '@/hooks/use-news';
@@ -13,17 +13,21 @@ import { StatusPanel } from '@/components/status-panel';
 import { usePreferences } from '@/context/preferences';
 import { FormButton } from '@/components/account-form';
 import { ArticleStatus } from '@/components/news-feed';
+import { useThemedStyles } from '@/context/theme';
 
 export default function ArticleScreen() {
+  const { palette: themePalette } = useAppTheme();
   const params = useLocalSearchParams<{ id?: string; category?: string; title?: string }>();
   const id = params.id ?? '';
   const { data, error, loading, refresh } = useNewsResource(useCallback((signal: AbortSignal) => fetchArticle(id, signal), [id]));
-  if (loading) return <Screen><ActivityIndicator accessibilityLabel="Loading article" color={palette.blue} /></Screen>;
+  if (loading) return <Screen><ActivityIndicator accessibilityLabel="Loading article" color={themePalette.blue} /></Screen>;
   if (!data) return <Screen><StatusPanel title="Article unavailable" message={error ?? 'This article is no longer available.'} action="Retry" onAction={refresh} /></Screen>;
   return <ArticleContent article={data} />;
 }
 
 function ArticleContent({ article }: { article: NewsArticle }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const category = article.categories.find((item) => item.primary)?.name ?? article.categories[0]?.name ?? 'News';
   const { preferences, update } = usePreferences();
   const [menu, setMenu] = useState(false);
@@ -67,8 +71,8 @@ function ArticleContent({ article }: { article: NewsArticle }) {
           <Pressable accessibilityRole="button" accessibilityLabel="Share article" onPress={() => { void share(); }} style={styles.footerSquare}><AppIcon name="share" /></Pressable>
           <Pressable onPress={() => router.push({ pathname: '/ask', params: { topic: (article.content_status === 'historical' || article.content_status === 'superseded' ? 'Historical context: ' : '') + article.title + (article.published_at ? ' (published ' + article.published_at.slice(0, 10) + ')' : '') } })} style={styles.askButton}>
             <GradientBackground colors={['#2563EB', '#0F9A95']} radius={17} />
-            <AppIcon name="sparkle" color={palette.surface} size={21} />
-            <AppText weight="bold" color={palette.surface} style={styles.askText}>Ask COVID AI</AppText>
+            <AppIcon name="sparkle" color={palette.onAccent} size={21} />
+            <AppText weight="bold" color={palette.onAccent} style={styles.askText}>Ask COVID AI</AppText>
           </Pressable>
         </View>
       }>
@@ -94,15 +98,15 @@ function ArticleContent({ article }: { article: NewsArticle }) {
           {article.title}
         </AppText>
         <ArticleStatus article={article} />
-        {article.content_status === 'historical' || article.content_status === 'superseded' ? <View style={{ padding: 16, borderRadius: 16, backgroundColor: '#FFF0D6', gap: 8 }}>
-          <AppText weight="bold" color="#784A00">{article.content_status === 'superseded' ? 'Superseded guidance' : 'Historical article'}</AppText>
-          <AppText color="#784A00">Published {articleDate(article)}. Recommendations or statistics may no longer reflect current guidance.</AppText>
+        {article.content_status === 'historical' || article.content_status === 'superseded' ? <View style={{ padding: 16, borderRadius: 16, backgroundColor: palette.amberTint, gap: 8 }}>
+          <AppText weight="bold" color={palette.amberText}>{article.content_status === 'superseded' ? 'Superseded guidance' : 'Historical article'}</AppText>
+          <AppText color={palette.amberText}>Published {articleDate(article)}. Recommendations or statistics may no longer reflect current guidance.</AppText>
           {article.superseded_by_article_id ? <FormButton secondary title="View newer guidance" onPress={() => router.push({ pathname: '/article', params: { id: article.superseded_by_article_id! } })} /> : null}
         </View> : null}
         {article.source_updated_at ? <AppText color={palette.muted}>Source updated: {new Date(article.source_updated_at).toLocaleDateString()}</AppText> : null}
 
         <View style={styles.authorCard}>
-          <View style={styles.avatar}><GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} /><AppIcon name="globe" color={palette.surface} /></View>
+          <View style={styles.avatar}><GradientBackground colors={['#2563EB', '#0F9A95']} radius={22} /><AppIcon name="globe" color={palette.onAccent} /></View>
           <View style={styles.authorCopy}>
             <AppText weight="bold" style={styles.authorName}>{article.author ?? article.publisher_name}</AppText>
             <AppText color={palette.muted} style={styles.authorMeta}>{article.publisher_name}</AppText>
@@ -116,8 +120,8 @@ function ArticleContent({ article }: { article: NewsArticle }) {
         <FormButton title="Read original article" secondary onPress={() => { void Linking.openURL(article.canonical_url).catch(() => setError('Unable to open the source website. Please retry.')); }} />
       </View>
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#142D4E66' }}>
-          <View style={{ backgroundColor: 'white', padding: 24, borderRadius: 20, gap: 16 }}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: palette.overlay }}>
+          <View style={{ backgroundColor: palette.surface, padding: 24, borderRadius: 20, gap: 16 }}>
             <AppText weight="bold">Article actions</AppText>
             {error ? <AppText accessibilityRole="alert" color={palette.danger}>{error}</AppText> : null}
             <FormButton title={saved ? 'Remove bookmark' : 'Save article'} loading={busy} onPress={() => { void bookmark(); }} />
@@ -130,7 +134,7 @@ function ArticleContent({ article }: { article: NewsArticle }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screenContent: { paddingHorizontal: 0, paddingTop: 0, gap: 0 },
   hero: { width: '100%', aspectRatio: 393 / 306, backgroundColor: '#204C91', overflow: 'hidden' },
   heroImage: { width: '100%', height: '100%', borderRadius: 0 },
@@ -143,7 +147,7 @@ const styles = StyleSheet.create({
   category: { fontSize: 12, letterSpacing: 0.4 },
   readTime: { fontSize: 14 },
   headline: { fontSize: 27, lineHeight: 34, letterSpacing: -0.8 },
-  authorCard: { ...commonStyles.card, minHeight: 74, flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
+  authorCard: { ...staticCommonStyles.card, minHeight: 74, flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.blue, experimental_backgroundImage: 'linear-gradient(145deg, #2563EB, #0F9A95)', alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 16 },
   authorCopy: { flex: 1 },

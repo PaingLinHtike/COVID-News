@@ -5,7 +5,8 @@ const { create, act } = require('react-test-renderer');
 const { loadSource } = require('./load-source.cjs');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 const native = { View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator' };
-const ui = { AppText: 'AppText', Screen: 'Screen', SearchField: 'SearchField', SectionTitle: 'SectionTitle', commonStyles: {}, palette: {} };
+const palette = { amberTint: '#FEF3C7', amberText: '#784A00' };
+const ui = { AppText: 'AppText', Screen: 'Screen', SearchField: 'SearchField', SectionTitle: 'SectionTitle', commonStyles: {}, palette, useAppTheme: () => ({ palette }), useCommonStyles: () => ({}) };
 const filters = { NewsFilters: 'NewsFilters', PublicationYearFilter: 'PublicationYearFilter', newsScopeQuery: (scope, year) => 'scope=' + scope + (year === 'All years' ? '' : '&year=' + year) };
 
 test('news response preserves historical status, publisher and replacement information', () => {

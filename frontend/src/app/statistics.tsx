@@ -2,10 +2,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, commonStyles, palette, Screen, TopicRule } from '@/components/covid-ui';
+import { AppIcon, AppText, palette, Screen, TopicRule, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { CasesLineChart } from '@/components/cases-line-chart';
 import { GradientBackground } from '@/components/gradient-background';
 import { periodSamples, type StatisticsPeriod } from '@/constants/statistics';
+import { useThemedStyles } from '@/context/theme';
 
 const summary = [
   { label: 'Total cases', value: '704.1M', color: palette.navy },
@@ -14,6 +15,9 @@ const summary = [
 ];
 
 export default function StatisticsScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
+  const commonStyles = useCommonStyles();
   const [period, setPeriod] = useState<StatisticsPeriod>('30D');
   const sample = periodSamples[period];
   const latest = sample.values[sample.values.length - 1];
@@ -47,7 +51,7 @@ export default function StatisticsScreen() {
         <View style={styles.chartHeading}>
           <View>
             <View style={styles.valueRow}>
-              <AppText weight="extraBold" color={palette.surface} style={styles.bigValue}>{latest}K</AppText>
+              <AppText weight="extraBold" color={palette.onAccent} style={styles.bigValue}>{latest}K</AppText>
               <AppText color="#C6D7F2" style={styles.perDay}>per day</AppText>
             </View>
           </View>
@@ -91,7 +95,7 @@ export default function StatisticsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center' },
   back: { width: 36, alignItems: 'flex-start' },
   title: { flex: 1 },

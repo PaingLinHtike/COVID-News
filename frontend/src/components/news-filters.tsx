@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { AppText, palette } from './covid-ui';
+import { AppText, useAppTheme } from './covid-ui';
 import { FormSelect } from './account-form';
 
 export type NewsScope = 'all' | 'latest' | 'historical';
@@ -11,6 +11,7 @@ export function PublicationYearFilter({ year, onYear }: { year: string; onYear: 
 export function NewsFilters({ scope, year, onScope, onYear }: {
   scope: NewsScope; year: string; onScope: (scope: NewsScope) => void; onYear: (year: string) => void;
 }) {
+  const { palette } = useAppTheme();
   return <View style={{ gap: 12 }}>
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {(['all', 'latest', 'historical'] as const).map((value) => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: scope === value }} onPress={() => onScope(value)}

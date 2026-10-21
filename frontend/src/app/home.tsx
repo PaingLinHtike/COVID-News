@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { AppIcon, AppText, commonStyles, palette, Screen, SearchField, SectionTitle } from '@/components/covid-ui';
+import { AppIcon, AppText, Screen, SearchField, SectionTitle, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { OfflineBanner } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
 import { useProfilePreview } from '@/context/profile-preview';
 import { GradientBackground } from '@/components/gradient-background';
 export default function HomeScreen() {
+  const { palette } = useAppTheme();
+  const commonStyles = useCommonStyles();
   const { profile } = useProfilePreview();
   return <Screen activeTab="home">
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -17,7 +19,7 @@ export default function HomeScreen() {
     </View>
     <SearchField placeholder="Search news, vaccines, variants" controls /><OfflineBanner />
     <SectionTitle title="Trending now" /><NewsFeed horizontal query="section=trending&per_page=5" emptyMessage="No trending stories have been selected yet. Browse the latest news below." />
-    <Pressable accessibilityRole="button" onPress={() => router.push('/statistics')} style={[commonStyles.card, { padding: 16, minHeight: 92, backgroundColor: palette.navy, flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/statistics')} style={[commonStyles.card, { padding: 16, minHeight: 92, backgroundColor: palette.accentNavy, flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
       <GradientBackground colors={['#142D4E', '#24599B']} radius={22} />
       <View style={{ padding: 12, borderRadius: 16, backgroundColor: '#FFFFFF1F' }}><AppIcon name="chart" color="white" /></View>
       <View style={{ flex: 1 }}><AppText weight="bold" color="white" style={{ fontSize: 17 }}>Global statistics</AppText><AppText color="#D5E3FA" style={{ marginTop: 3 }}>Cases and trends by region</AppText></View>

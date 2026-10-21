@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ActivityIndicator, View } from 'react-native';
-import { AppText, commonStyles, palette, Screen, SearchField, SectionTitle } from '@/components/covid-ui';
+import { AppText, Screen, SearchField, SectionTitle, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { StatusPanel, OfflineBanner } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
 import { NewsFilters, newsScopeQuery, type NewsScope } from '@/components/news-filters';
@@ -9,6 +9,8 @@ import { FormSelect } from '@/components/account-form';
 import { useNewsResource } from '@/hooks/use-news';
 import { fetchCategories } from '@/services/news-api';
 export default function ExploreScreen() {
+  const { palette } = useAppTheme();
+  const commonStyles = useCommonStyles();
   const params = useLocalSearchParams<{ scope?: string }>();
   const [scope, setScope] = useState<NewsScope>(params.scope === 'historical' ? 'historical' : 'all');
   const [year, setYear] = useState('All years');

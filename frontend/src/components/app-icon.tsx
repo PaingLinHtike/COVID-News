@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { lightPalette, resolveThemeColor, useAppTheme } from '@/context/theme';
 
 // Each drawing uses the same centered 24×24 canvas. SVG geometry avoids the
 // Android text baseline/font padding used by font-based symbol renderers.
@@ -45,13 +46,15 @@ const paths = {
   menu: 'M4 6H20 M4 12H20 M4 18H20',
   edit: 'M4 20H8L19 9 15 5 4 16Z M14 6 18 10',
   close: 'M5 5 19 19 M19 5 5 19',
+  sun: 'M12 4V2 M12 22V20 M4 12H2 M22 12H20 M6.3 6.3 4.9 4.9 M19.1 19.1 17.7 17.7 M17.7 6.3 19.1 4.9 M4.9 19.1 6.3 17.7 M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12Z',
+  moon: 'M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z',
 } as const;
 
 export type IconName = keyof typeof paths;
 
 export function AppIcon({
   name,
-  color = '#142D4E',
+  color = lightPalette.navy,
   size = 24,
   filled = false,
 }: {
@@ -60,6 +63,8 @@ export function AppIcon({
   size?: number;
   filled?: boolean;
 }) {
+  const { palette } = useAppTheme();
+  const themedColor = resolveThemeColor(color, palette) ?? color;
   return (
     <View
       accessible={false}
@@ -68,8 +73,8 @@ export function AppIcon({
       <Svg width={size} height={size} viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet">
         <Path
           d={paths[name]}
-          fill={filled ? color : 'none'}
-          stroke={color}
+          fill={filled ? themedColor : 'none'}
+          stroke={themedColor}
           strokeWidth={1.8}
           strokeLinecap="round"
           strokeLinejoin="round"

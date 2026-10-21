@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { AppText, commonStyles, palette, Screen, SectionTitle } from '@/components/covid-ui';
+import { AppText, Screen, SectionTitle, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { BackButton, FormButton } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
 import { NewsFeed } from '@/components/news-feed';
@@ -12,6 +12,8 @@ export function generateStaticParams() {
   return ['vaccines', 'variants', 'treatments', 'research', 'public-health', 'long-covid', 'prevention'].map((slug) => ({ slug }));
 }
 export default function CategoryScreen() {
+  const { palette } = useAppTheme();
+  const commonStyles = useCommonStyles();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const [year, setYear] = useState('All years');
   const state = useNewsResource(useCallback((signal: AbortSignal) => fetchCategories(signal), []));

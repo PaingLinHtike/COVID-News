@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FormButton, FormCheckbox, FormField, FormNotice, FormScreen, isEmail } from '@/components/account-form';
-import { AppText, palette } from '@/components/covid-ui';
+import { AppText, useAppTheme } from '@/components/covid-ui';
+import { useThemedStyles } from '@/context/theme';
 import { useAuth } from '@/context/auth';
 import { canRememberSession } from '@/services/session-storage';
 
 export default function SignInScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const { login, notice: sessionNotice } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 44, height: 44 },
   brandName: { fontSize: 18, lineHeight: 24 },

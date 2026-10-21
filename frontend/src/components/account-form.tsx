@@ -7,18 +7,21 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { AppIcon, AppText, commonStyles, fonts, palette, type IconName } from './covid-ui';
+import { useAppTheme, useThemedStyles } from '@/context/theme';
 
 export function FormScreen({ children, decoration, footer, top = 60, inset = 24 }: PropsWithChildren<{
   decoration?: 'signin' | 'signup'; footer?: ReactNode; top?: number; inset?: number;
 }>) {
+  const { palette, resolvedMode } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {decoration ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height={440} viewBox="0 0 393 440" preserveAspectRatio="xMidYMin slice">
           <Defs>
-            <RadialGradient id="account-blue"><Stop offset="0" stopColor="#DCE8FF" /><Stop offset="1" stopColor="#EAF1FF" stopOpacity={0.45} /></RadialGradient>
-            <RadialGradient id="account-teal"><Stop offset="0" stopColor="#CBF1EA" /><Stop offset="1" stopColor="#E6F8F5" stopOpacity={0.55} /></RadialGradient>
+            <RadialGradient id="account-blue"><Stop offset="0" stopColor={resolvedMode === 'dark' ? '#172A4A' : '#DCE8FF'} /><Stop offset="1" stopColor={palette.blueTint} stopOpacity={0.45} /></RadialGradient>
+            <RadialGradient id="account-teal"><Stop offset="0" stopColor={resolvedMode === 'dark' ? '#123A37' : '#CBF1EA'} /><Stop offset="1" stopColor={palette.tealTint} stopOpacity={0.55} /></RadialGradient>
           </Defs>
           <Circle cx={decoration === 'signin' ? 320 : 360} cy={40} r={190} fill="url(#account-blue)" />
           <Circle cx={decoration === 'signin' ? -10 : 65} cy={decoration === 'signin' ? 250 : 30} r={decoration === 'signin' ? 130 : 190} fill="url(#account-teal)" />
@@ -39,6 +42,8 @@ export function FormScreen({ children, decoration, footer, top = 60, inset = 24 
 export function FormField({ label, icon, note, password = false, error, ...input }: TextInputProps & {
   label: string; icon: IconName; note?: ReactNode; password?: boolean; error?: string;
 }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -71,6 +76,8 @@ export function FormField({ label, icon, note, password = false, error, ...input
 export function FormButton({ title, onPress, secondary = false, icon, style, loading = false, disabled = false }: {
   title: string; onPress: () => void; secondary?: boolean; icon?: IconName; style?: ViewStyle; loading?: boolean; disabled?: boolean;
 }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   return <Pressable accessibilityRole="button" disabled={loading || disabled} accessibilityState={{ disabled: loading || disabled, busy: loading }} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondaryButton, style, (loading || disabled) && { opacity: 0.6 }, pressed && commonStyles.pressed]}>
     {loading ? <ActivityIndicator color={secondary ? palette.blue : 'white'} /> : null}
     {icon ? <AppIcon name={icon} color={secondary ? palette.navy : 'white'} size={21} /> : null}
@@ -79,16 +86,20 @@ export function FormButton({ title, onPress, secondary = false, icon, style, loa
 }
 
 export function FormCheckbox({ value, onChange, label }: { value: boolean; onChange: () => void; label: string }) {
+  const styles = useThemedStyles(baseStyles);
   return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={onChange} hitSlop={6} style={[styles.checkbox, value && styles.checkboxChecked]}>
     {value ? <AppIcon name="check" color="white" size={18} /> : null}
   </Pressable>;
 }
 
 export function BackButton({ onPress }: { onPress: () => void }) {
+  const styles = useThemedStyles(baseStyles);
   return <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onPress} style={styles.back}><AppIcon name="chevronLeft" size={26} /></Pressable>;
 }
 
 export function FormNotice({ title, message, onClose }: { title: string; message: string; onClose: () => void }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   return <Modal transparent visible animationType="fade" onRequestClose={onClose}>
     <View style={styles.scrim}>
       <View accessibilityViewIsModal style={styles.dialog}>
@@ -103,6 +114,8 @@ export function FormNotice({ title, message, onClose }: { title: string; message
 export function FormSelect({ label, value, icon, options, onChange }: {
   label: string; value: string; icon: IconName; options: string[]; onChange: (value: string) => void;
 }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const [open, setOpen] = useState(false);
   return <View style={styles.field}>
     <AppText weight="semibold" style={styles.label}>{label}</AppText>
@@ -130,7 +143,7 @@ export function FormSelect({ label, value, icon, options, onChange }: {
 
 export const isEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: palette.bg },
   scroll: { flexGrow: 1 },

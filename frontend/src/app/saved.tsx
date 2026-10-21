@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, View } from 'react-native';
-import { AppText, commonStyles, palette, Screen } from '@/components/covid-ui';
+import { AppText, Screen, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { FormButton, FormSelect } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
 import { fetchSavedArticles } from '@/services/news-api';
@@ -10,6 +10,8 @@ import { ArticleCard } from '@/components/news-feed';
 import { usePreferences } from '@/context/preferences';
 
 export default function SavedScreen() {
+  const { palette } = useAppTheme();
+  const commonStyles = useCommonStyles();
   const { preferences, update } = usePreferences();
   const [sort, setSort] = useState('Recently saved');
   const [confirm, setConfirm] = useState(false);
@@ -49,8 +51,8 @@ export default function SavedScreen() {
       </View>)}
     </> : !news.loading && !news.error ? <StatusPanel title="No saved articles available" message="Open an article and tap its bookmark button to save it here." action="Explore articles" onAction={() => router.push('/explore')} /> : null}
     <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => { if (!busy) setConfirm(false); }}>
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#142D4E66' }}>
-        <View style={{ padding: 24, gap: 16, backgroundColor: 'white', borderRadius: 20 }}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: palette.overlay }}>
+        <View style={{ padding: 24, gap: 16, backgroundColor: palette.surface, borderRadius: 20 }}>
           <AppText weight="bold">Clear all saved articles?</AppText>
           <AppText>This removes your bookmarks on this device. Articles remain available in Explore.</AppText>
           {error ? <AppText color={palette.danger}>{error}</AppText> : null}

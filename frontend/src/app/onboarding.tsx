@@ -2,10 +2,14 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, commonStyles, palette, Screen } from '@/components/covid-ui';
+import { AppText, palette as staticPalette, Screen, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { usePreferences } from '@/context/preferences';
+import { useThemedStyles } from '@/context/theme';
 
 export default function OnboardingScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
+  const commonStyles = useCommonStyles();
   const { update } = usePreferences();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +52,7 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingBottom: 40, gap: 0 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -60,9 +64,9 @@ const styles = StyleSheet.create({
   display: { fontSize: 34, lineHeight: 40, letterSpacing: -1 },
   body: { fontSize: 16, lineHeight: 24, marginTop: 18 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 22 },
-  dotActive: { width: 24, height: 6, borderRadius: 3, backgroundColor: palette.blue },
+  dotActive: { width: 24, height: 6, borderRadius: 3, backgroundColor: staticPalette.blue },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#C6D3E7' },
-  primaryButton: { height: 56, borderRadius: 18, backgroundColor: palette.blue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 20, shadowColor: palette.blue, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+  primaryButton: { height: 56, borderRadius: 18, backgroundColor: staticPalette.blue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 20, shadowColor: staticPalette.blue, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
   buttonText: { fontSize: 18 },
   arrow: { fontSize: 26, marginLeft: 10 },
 });

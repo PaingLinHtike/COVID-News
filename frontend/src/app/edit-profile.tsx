@@ -8,8 +8,11 @@ import { BackButton, FormButton, FormField, FormNotice, FormScreen, FormSelect, 
 import { AppIcon, AppText, palette } from '@/components/covid-ui';
 import { GradientBackground } from '@/components/gradient-background';
 import { profileInitials, useProfilePreview } from '@/context/profile-preview';
+import { useAppTheme, useThemedStyles } from '@/context/theme';
 
 export default function EditProfileScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const { profile, saveProfile } = useProfilePreview();
   const [draft, setDraft] = useState({ ...profile });
   const [submitted, setSubmitted] = useState(false);
@@ -84,7 +87,7 @@ export default function EditProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
   avatarArea: { width: 120, height: 120, alignSelf: 'center', marginTop: 16 },

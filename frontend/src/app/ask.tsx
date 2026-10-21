@@ -19,6 +19,7 @@ import { useProfilePreview } from '@/context/profile-preview';
 import { clearChatSession, renameChatConversation } from '@/services/chat-api';
 import { newConversationId, useChat, type ChatMessage, type Conversation } from '@/context/chat';
 import { OfflineBanner } from '@/components/status-panel';
+import { useAppTheme, useThemedStyles } from '@/context/theme';
 
 const suggestions = ['What are the symptoms?', 'How can I reduce my infection risk?', 'What does the dataset say about testing?'];
 
@@ -31,6 +32,8 @@ function makeGreeting(firstName: string): ChatMessage {
 }
 
 export default function AskScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const { topic } = useLocalSearchParams<{ topic?: string }>();
   const { profile } = useProfilePreview();
   const firstName = profile.name.trim().split(/\s+/)[0] || 'there';
@@ -229,7 +232,7 @@ export default function AskScreen() {
             <View key={message.id} style={styles.aiRow}>
               <View style={styles.aiAvatar}>
                 <GradientBackground colors={['#2563EB', '#0F9A95']} radius={24} />
-                <AppIcon name="sparkle" color={palette.surface} size={24} />
+                <AppIcon name="sparkle" color={palette.onAccent} size={24} />
               </View>
               <View style={styles.aiBubble}>
                 <AppText accessibilityRole={message.retryMessage ? 'alert' : undefined} style={styles.message}>{message.text}</AppText>
@@ -255,7 +258,7 @@ export default function AskScreen() {
             </View>
           ) : (
             <View key={message.id} style={styles.userBubble}>
-              <AppText color={palette.surface} style={styles.message}>{message.text}</AppText>
+              <AppText color={palette.onAccent} style={styles.message}>{message.text}</AppText>
             </View>
           ))}
         </View>
@@ -380,7 +383,7 @@ export default function AskScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screenContent: { flex: 1, paddingHorizontal: 0, paddingTop: 0, gap: 0, overflow: 'hidden' },
   header: { minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 },
   headerButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: '#E5EDF7', alignItems: 'center', justifyContent: 'center', shadowColor: palette.navy, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },

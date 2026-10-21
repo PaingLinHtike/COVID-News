@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { AppText, commonStyles, Screen } from '@/components/covid-ui';
+import { AppText, Screen, useCommonStyles } from '@/components/covid-ui';
 import { BackButton } from '@/components/account-form';
 import { StatusPanel } from '@/components/status-panel';
 import { usePreferences } from '@/context/preferences';
 
 export default function NotificationsScreen() {
+  const commonStyles = useCommonStyles();
   const { preferences } = usePreferences();
   const enabled = Object.values(preferences.notifications).filter(Boolean).length;
   return <Screen activeTab="home">

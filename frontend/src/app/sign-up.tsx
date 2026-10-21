@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BackButton, FormButton, FormCheckbox, FormField, FormNotice, FormScreen, isEmail } from '@/components/account-form';
-import { AppIcon, AppText, palette } from '@/components/covid-ui';
+import { AppIcon, AppText, useAppTheme } from '@/components/covid-ui';
 import { useAuth } from '@/context/auth';
+import { useThemedStyles } from '@/context/theme';
 
 export default function SignUpScreen() {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const { register } = useAuth();
   const [confirmation, setConfirmation] = useState('');
   const [loading, setLoading] = useState(false);
@@ -78,7 +81,7 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   title: { fontSize: 32, lineHeight: 39, letterSpacing: -0.8, marginTop: 18 },
   subtitle: { fontSize: 16, lineHeight: 24, marginTop: 10 },
   fields: { gap: 16, marginTop: 16 },

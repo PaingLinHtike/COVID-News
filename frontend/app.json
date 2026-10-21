@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/covid-app-icon.png",
     "scheme": "frontend",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/covid-app-icon.png"
     },

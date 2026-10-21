@@ -1,5 +1,35 @@
 'use strict';
 
+const adminThemeStorageKey = 'covid.admin.theme.v1';
+
+function applyAdminTheme(theme, persist = false) {
+    const nextTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = nextTheme;
+    document.documentElement.style.colorScheme = nextTheme;
+
+    if (persist) {
+        try {
+            window.localStorage.setItem(adminThemeStorageKey, nextTheme);
+        } catch (error) {
+            // Keep the selected theme for this page when storage is unavailable.
+        }
+    }
+
+    document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+        const nextLabel = nextTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        button.setAttribute('aria-label', nextLabel);
+        button.setAttribute('title', nextLabel);
+        button.setAttribute('aria-pressed', String(nextTheme === 'dark'));
+    });
+}
+
+applyAdminTheme(document.documentElement.dataset.theme);
+document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+        applyAdminTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+    });
+});
+
 // Small progressive enhancements: all ordinary forms work without JavaScript.
 document.querySelectorAll('[data-password-reveal]').forEach(button => {
     const input = document.getElementById(button.getAttribute('aria-controls'));

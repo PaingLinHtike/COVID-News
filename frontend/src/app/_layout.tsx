@@ -13,6 +13,7 @@ import { PreferencesProvider, usePreferences } from '@/context/preferences';
 import { FormButton } from '@/components/account-form';
 import { AppText } from '@/components/covid-ui';
 import { ChatProvider } from '@/context/chat';
+import { ThemeProvider, useAppTheme } from '@/context/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -36,11 +37,16 @@ export default function RootLayout() {
   }
 
   return (
-    <>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
-      <AuthProvider><SessionLayout /></AuthProvider>
-    </>
+    <ThemeProvider><ThemedApplication /></ThemeProvider>
   );
+}
+
+function ThemedApplication() {
+  const { resolvedMode, palette } = useAppTheme();
+  return <>
+    <StatusBar barStyle={resolvedMode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.bg} />
+    <AuthProvider><SessionLayout /></AuthProvider>
+  </>;
 }
 
 function SessionLayout() {
@@ -61,7 +67,8 @@ function AuthenticatedNavigator() {
 }
 
 function Navigator({ signedIn, onboarded }: { signedIn: boolean; onboarded: boolean }) {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F8FAFC' } }}>
+  const { palette } = useAppTheme();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg } }}>
     <Stack.Screen name="index" />
     <Stack.Protected guard={!signedIn}>
       <Stack.Screen name="sign-in" /><Stack.Screen name="sign-up" />

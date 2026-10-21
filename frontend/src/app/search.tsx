@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, useCallback } from 'react';
 import { TextInput, View } from 'react-native';
-import { AppText, commonStyles, fonts, palette, Screen } from '@/components/covid-ui';
+import { AppText, fonts, Screen, useAppTheme, useCommonStyles } from '@/components/covid-ui';
 import { BackButton, FormSelect, FormButton } from '@/components/account-form';
 import { NewsFeed } from '@/components/news-feed';
 import { NewsFilters, newsScopeQuery, type NewsScope } from '@/components/news-filters';
@@ -9,6 +9,8 @@ import { OfflineBanner, StatusPanel } from '@/components/status-panel';
 import { useNewsResource } from '@/hooks/use-news';
 import { fetchCategories } from '@/services/news-api';
 export default function SearchScreen() {
+  const { palette } = useAppTheme();
+  const commonStyles = useCommonStyles();
   const params = useLocalSearchParams<{ q?: string }>();
   const [draft, setDraft] = useState(params.q ?? '');
   const [query, setQuery] = useState(params.q ?? '');
@@ -21,7 +23,7 @@ export default function SearchScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><BackButton onPress={() => router.canGoBack() ? router.back() : router.replace('/explore')} /><AppText weight="bold" style={commonStyles.pageTitle}>Search</AppText></View>
     <OfflineBanner />
     <TextInput accessibilityLabel="Search articles" placeholder="Search topics and titles" value={draft} onChangeText={setDraft}
-      onSubmitEditing={() => setQuery(draft.trim())} returnKeyType="search" style={{ padding: 16, backgroundColor: 'white', borderRadius: 16, fontFamily: fonts.regular, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false }} />
+      onSubmitEditing={() => setQuery(draft.trim())} returnKeyType="search" placeholderTextColor={palette.muted} selectionColor={palette.blue} style={{ padding: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 16, fontFamily: fonts.regular, color: palette.navy, textAlignVertical: 'center', includeFontPadding: false }} />
     <FormButton title="Search" onPress={() => setQuery(draft.trim())} />
     {categories.error ? <StatusPanel title="Categories unavailable" message={categories.error} action="Retry" onAction={categories.refresh} /> : null}
     <FormSelect label="Category" value={category} icon="sliders" options={['All', ...(categories.data ?? []).map((c) => c.name)]} onChange={setCategory} />

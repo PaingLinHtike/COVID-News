@@ -18,23 +18,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { lightPalette, resolveThemeColor, useAppTheme, useThemedStyles } from '@/context/theme';
 
-export const palette = {
-  navy: '#142D4E',
-  blue: '#2563EB',
-  blueText: '#1D4ED8',
-  teal: '#14B8A6',
-  tealText: '#0F766E',
-  bg: '#F8FAFC',
-  surface: '#FFFFFF',
-  line: '#E2E8F0',
-  blueTint: '#EAF1FF',
-  tealTint: '#E6F8F5',
-  ink: '#2B3B52',
-  muted: '#5B6B82',
-  danger: '#C81E1E',
-  amberTint: '#FEF3C7',
-} as const;
+export const palette = lightPalette;
+export { useAppTheme } from '@/context/theme';
 
 export const fonts = {
   regular: 'Inter_400Regular',
@@ -50,7 +37,8 @@ type AppTextProps = TextProps & {
 };
 
 export function AppText({ style, weight = 'regular', color = palette.navy, ...props }: AppTextProps) {
-  return <Text {...props} style={[{ color, fontFamily: fonts[weight] }, style]} />;
+  const theme = useAppTheme();
+  return <Text {...props} style={[{ color: resolveThemeColor(color, theme.palette), fontFamily: fonts[weight] }, style]} />;
 }
 
 export { AppIcon, type IconName } from './app-icon';
@@ -76,6 +64,8 @@ export function Screen({
   edgeToEdge?: boolean;
   headerTopSpacing?: number;
 }>) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const content = (
     <View
@@ -145,6 +135,8 @@ const navItems = [
 export type NavKey = (typeof navItems)[number]['key'];
 
 export function BottomNav({ active }: { active: NavKey }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const { sendingConversationId } = useChat();
   return (
@@ -174,7 +166,7 @@ export function BottomNav({ active }: { active: NavKey }) {
                 />
                 {isAsk && sendingConversationId ? (
                   <View accessibilityLabel="Ask AI is working in the background" style={styles.aiWorkingBadge}>
-                    <ActivityIndicator color={palette.surface} size="small" />
+                    <ActivityIndicator color={palette.onAccent} size="small" />
                   </View>
                 ) : null}
               </View>
@@ -193,6 +185,8 @@ export function BottomNav({ active }: { active: NavKey }) {
 }
 
 export function SearchField({ placeholder, controls = false }: { placeholder: string; controls?: boolean }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   const [query, setQuery] = useState('');
   const search = () => router.push({ pathname: '/search', params: { q: query.trim() } });
   return (
@@ -209,6 +203,7 @@ export function SearchField({ placeholder, controls = false }: { placeholder: st
 }
 
 export function TopicRule() {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.topicRule}>
       <View style={styles.topicRuleActive} />
@@ -220,15 +215,18 @@ export function TopicRule() {
 }
 
 export function SparkleMark({ small = false }: { small?: boolean }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={[styles.sparkleMark, small && styles.sparkleMarkSmall]}>
       <GradientBackground colors={['#2563EB', '#0F9A95']} radius={small ? 16 : 15} />
-      <AppIcon name="sparkle" color={palette.surface} size={small ? 20 : 28} />
+      <AppIcon name="sparkle" color={palette.onAccent} size={small ? 20 : 28} />
     </View>
   );
 }
 
 export function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.sectionTitleRow}>
       <AppText weight="bold" style={styles.sectionTitle}>
@@ -256,6 +254,8 @@ export function NewsCard({
   saved?: string;
   onPress?: () => void;
 }) {
+  const { palette } = useAppTheme();
+  const styles = useThemedStyles(baseStyles);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.newsCard, pressed && styles.pressed]}>
       {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.newsThumb} contentFit="cover" /> : <Thumbnail variant={variant} style={styles.newsThumb} />}
@@ -309,8 +309,9 @@ export const commonStyles = StyleSheet.create({
     opacity: 0.72,
   },
 });
+export function useCommonStyles() { return useThemedStyles(commonStyles); }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: palette.bg },
   scrollContent: { flexGrow: 1, alignItems: 'center' },
