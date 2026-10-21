@@ -31,9 +31,9 @@ class Element {
     focus() { this.focused = true; }
 }
 
-function harness({ confirmation = true, withNavigation = true } = {}) {
+function harness({ confirmation = true, withNavigation = true, storage = new Map(), cookie = '', initialTheme = 'light' } = {}) {
     const menu = new Element(), sidebar = new Element(), dialog = new Element();
-    const cancel = new Element(), confirm = new Element(), message = new Element(), button = new Element();
+    const cancel = new Element(), confirm = new Element(), message = new Element(), button = new Element(), themeToggle = new Element();
     const form = new Element(), document = new Element(), window = new Element();
     if (confirmation) form.dataset.confirm = 'Publish this article?';
     let submissions = 0;
@@ -44,11 +44,30 @@ function harness({ confirmation = true, withNavigation = true } = {}) {
     dialog.querySelector = selector => selector === '[data-cancel]' ? cancel : confirm;
     document.querySelector = () => withNavigation ? menu : null;
     document.getElementById = id => ({sidebar:withNavigation ? sidebar : null,'confirm-dialog':dialog,'confirm-message':message}[id]);
-    document.querySelectorAll = selector => selector === 'form[method="POST"]' || form.dataset.submitting ? [form] : [];
+    document.querySelectorAll = selector => selector === '[data-theme-toggle]' ? [themeToggle] : selector === 'form[method="POST"]' || form.dataset.submitting ? [form] : [];
+    document.documentElement = { dataset:{ theme:initialTheme }, style:{} };
+    document.cookie = cookie;
     window.confirm = () => true;
+    window.localStorage = { getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value) };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/admin-assets/dashboard.js'),'utf8'), { document, window });
-    return {menu,sidebar,dialog,cancel,confirm,message,form,document,window,button,submissions:()=>submissions};
+    return {menu,sidebar,dialog,cancel,confirm,message,form,document,window,button,themeToggle,storage,submissions:()=>submissions};
 }
+
+test('dark theme survives page refreshes and route navigation', () => {
+    const storage = new Map();
+    const firstPage = harness({storage});
+    firstPage.themeToggle.emit('click');
+    assert.equal(firstPage.document.documentElement.dataset.theme,'dark');
+    assert.equal(storage.get('covid.admin.theme.v1'),'dark');
+    assert.match(firstPage.document.cookie,/covid_admin_theme=dark/);
+
+    const nextPage = harness({storage,initialTheme:'light'});
+    assert.equal(nextPage.document.documentElement.dataset.theme,'dark');
+    assert.equal(nextPage.themeToggle.getAttribute('aria-pressed'),'true');
+
+    const cookiePage = harness({cookie:'covid_admin_theme=dark',initialTheme:'light'});
+    assert.equal(cookiePage.document.documentElement.dataset.theme,'dark');
+});
 
 test('mobile navigation opens and closes with accessible state', () => {
     const h = harness();

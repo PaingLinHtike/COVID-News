@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ request()->cookie('covid_admin_theme') === 'dark' ? 'dark' : 'light' }}">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>@yield('title', 'Overview') · COVID News Admin</title>
-    @include('admin.partials.theme-script')
-    <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}">
-    <script src="{{ asset('admin-assets/dashboard.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('admin-assets/dashboard.css') }}?v={{ filemtime(public_path('admin-assets/dashboard.css')) }}">
+    <script src="{{ asset('admin-assets/dashboard.js') }}?v={{ filemtime(public_path('admin-assets/dashboard.js')) }}" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>

@@ -78,6 +78,19 @@ class AdminDashboardTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_dark_theme_cookie_is_rendered_on_every_dashboard_page(): void
+    {
+        $this->actingAs($this->admin, 'web');
+        foreach (['/admin', '/admin/candidates', '/admin/articles', '/admin/sources'] as $path) {
+            $this->withCookie('covid_admin_theme', 'dark')->get($path)
+                ->assertOk()
+                ->assertSee('<html lang="en" data-theme="dark">', false);
+        }
+        $this->withCookie('covid_admin_theme', 'invalid')->get('/admin')
+            ->assertOk()
+            ->assertSee('<html lang="en" data-theme="light">', false);
+    }
+
     public function test_non_admin_credentials_and_login_bruteforce_are_rejected(): void
     {
         $user = User::factory()->create(['password'=>Hash::make('DashboardTest123')]);

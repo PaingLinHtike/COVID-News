@@ -2,6 +2,20 @@
 
 const adminThemeStorageKey = 'covid.admin.theme.v1';
 
+function readAdminTheme() {
+    let storedTheme = null;
+    try {
+        storedTheme = window.localStorage.getItem(adminThemeStorageKey);
+    } catch (error) {
+        // Cookies and the server-rendered theme remain available as fallbacks.
+    }
+    const cookieMatch = document.cookie.match(/(?:^|;\s*)covid_admin_theme=(light|dark)(?:;|$)/);
+    const cookieTheme = cookieMatch ? cookieMatch[1] : null;
+    if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme;
+    if (cookieTheme === 'dark' || cookieTheme === 'light') return cookieTheme;
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
 function applyAdminTheme(theme, persist = false) {
     const nextTheme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = nextTheme;
@@ -24,7 +38,9 @@ function applyAdminTheme(theme, persist = false) {
     });
 }
 
-applyAdminTheme(document.documentElement.dataset.theme);
+// Synchronize both storage mechanisms so the server can render the correct
+// theme before CSS paints the next dashboard route.
+applyAdminTheme(readAdminTheme(), true);
 document.querySelectorAll('[data-theme-toggle]').forEach(button => {
     button.addEventListener('click', () => {
         applyAdminTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
