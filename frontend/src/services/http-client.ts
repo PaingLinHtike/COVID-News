@@ -14,9 +14,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 // Kept independent of React Native so the failure paths can be regression-tested.
 export function createHttpClient(baseUrl: string) {
   let token: string | null = null;
-  let onUnauthorized: (() => void) | undefined;
+  let onUnauthorized: ((message?: string) => void) | undefined;
   return {
-    setSession(next: string | null, expired?: () => void) {
+    setSession(next: string | null, expired?: (message?: string) => void) {
       token = next;
       onUnauthorized = expired;
     },
@@ -37,7 +37,6 @@ export function createHttpClient(baseUrl: string) {
           },
           signal: controller.signal,
         });
-        if (response.status === 401 && requestToken && requestToken === token) onUnauthorized?.();
         const raw = await response.text();
         let payload: unknown;
         try { payload = JSON.parse(raw); } catch {
@@ -47,7 +46,10 @@ export function createHttpClient(baseUrl: string) {
           const fields = isRecord(payload) && isRecord(payload.errors) ? Object.values(payload.errors).flat() : [];
           const detail = fields.find((value) => typeof value === 'string');
           const fallback = response.status === 401 ? 'Your session has expired. Please sign in again.' : 'The service is unavailable. Please try again.';
-          throw new ApiError(typeof detail === 'string' ? detail : isRecord(payload) && typeof payload.message === 'string' ? payload.message : fallback, response.status);
+          const serverMessage = isRecord(payload) && typeof payload.message === 'string' && payload.message !== 'Unauthenticated.' ? payload.message : fallback;
+          const message = typeof detail === 'string' ? detail : serverMessage;
+          if (response.status === 401 && requestToken && requestToken === token) onUnauthorized?.(message);
+          throw new ApiError(message, response.status);
         }
         if (!isRecord(payload)) throw new ApiError('The server returned an empty or invalid response. Please retry.', response.status);
         return payload;

@@ -22,11 +22,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const epoch = useRef(0);
   const busy = useRef(false);
 
-  const expire = useCallback(() => {
+  const expire = useCallback((message = 'Your session has expired. Please sign in again.') => {
     epoch.current += 1;
     api.setSession(null);
     setUser(null);
-    setNotice('Your session has expired. Please sign in again.');
+    setNotice(message);
     void sessionStorage.clear().catch(() => setNotice('Session expired. Saved credentials could not be cleared; retry signing out.'));
   }, []);
 
@@ -42,7 +42,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        expire();
+        expire(error.message);
       } else if (version === epoch.current) {
         setRestoreError(error instanceof Error ? error.message : 'Unable to restore your session. Please retry.');
       }

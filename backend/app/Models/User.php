@@ -31,6 +31,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'suspension_reason',
+        'suspended_by',
     ];
 
     /**
@@ -41,10 +43,28 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'is_admin' => 'boolean',
+        'suspended_at' => 'datetime',
+        'last_login_at' => 'datetime',
+        'last_seen_at' => 'datetime',
     ];
 
     public function chatConversations()
     {
         return $this->hasMany(ChatConversation::class);
+    }
+
+    public function accountEvents()
+    {
+        return $this->hasMany(UserAccountEvent::class);
+    }
+
+    public function suspendingAdmin()
+    {
+        return $this->belongsTo(self::class, 'suspended_by');
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->account_status === 'suspended';
     }
 }

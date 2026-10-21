@@ -52,12 +52,12 @@ class AdminDashboardTest extends TestCase
     public function test_guests_and_regular_users_cannot_view_or_mutate_admin_data(): void
     {
         $candidate = $this->candidate();
-        foreach (['/admin','/admin/sources','/admin/candidates','/admin/articles','/admin/activity'] as $path) {
+        foreach (['/admin','/admin/sources','/admin/candidates','/admin/articles','/admin/users','/admin/activity'] as $path) {
             $this->get($path)->assertRedirect('/admin/login');
         }
         $this->post('/admin/candidates/'.$candidate->id.'/review', ['decision'=>'approved'])->assertRedirect('/admin/login');
         $this->actingAs(User::factory()->create(), 'web');
-        foreach (['/admin','/admin/sources','/admin/candidates','/admin/articles','/admin/activity'] as $path) $this->get($path)->assertForbidden();
+        foreach (['/admin','/admin/sources','/admin/candidates','/admin/articles','/admin/users','/admin/activity'] as $path) $this->get($path)->assertForbidden();
         $this->post('/admin/candidates/'.$candidate->id.'/review', ['decision'=>'approved'])->assertForbidden();
         $this->post('/admin/fetch')->assertForbidden();
         $this->post('/admin/sources', [])->assertForbidden();
@@ -81,7 +81,7 @@ class AdminDashboardTest extends TestCase
     public function test_dark_theme_cookie_is_rendered_on_every_dashboard_page(): void
     {
         $this->actingAs($this->admin, 'web');
-        foreach (['/admin', '/admin/candidates', '/admin/articles', '/admin/sources'] as $path) {
+        foreach (['/admin', '/admin/candidates', '/admin/articles', '/admin/sources', '/admin/users'] as $path) {
             $this->withCookie('covid_admin_theme', 'dark')->get($path)
                 ->assertOk()
                 ->assertSee('<html lang="en" data-theme="dark">', false);

@@ -40,6 +40,15 @@ test('401 invalidates the active session, but late old-token errors do not sign 
   assert.equal(expired, 1);
 });
 
+test('a suspended-account response signs out with the server message', async () => {
+  let notice = null;
+  const api = createHttpClient('http://localhost');
+  api.setSession('token', (message) => { notice = message; });
+  global.fetch = async () => new Response('{"message":"Your account has been suspended.","code":"ACCOUNT_SUSPENDED"}', { status: 401 });
+  await assert.rejects(api.request('/auth/me'), /suspended/);
+  assert.equal(notice, 'Your account has been suspended.');
+});
+
 test('validation, offline and timeout failures have actionable messages', async () => {
   const api = createHttpClient('http://localhost');
   global.fetch = async () => new Response('{"errors":{"email":["Wrong credentials"]}}', { status: 422 });

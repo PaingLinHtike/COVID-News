@@ -40,6 +40,20 @@ class AuthApiTest extends TestCase
         $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
     }
 
+    public function test_registration_and_login_update_safe_account_activity(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'name' => 'Activity User', 'email' => 'activity@example.com',
+            'password' => 'Password123', 'password_confirmation' => 'Password123',
+        ])->assertCreated();
+        $user = User::where('email', 'activity@example.com')->firstOrFail();
+        $this->assertNotNull($user->last_login_at);
+        $this->assertNotNull($user->last_seen_at);
+        $this->assertDatabaseHas('user_account_events', ['user_id' => $user->id, 'event' => 'account.registered']);
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'Password123'])->assertOk();
+        $this->assertDatabaseHas('user_account_events', ['user_id' => $user->id, 'event' => 'login.succeeded']);
+    }
+
     public function test_private_endpoints_reject_guests(): void
     {
         $this->getJson('/api/auth/me')->assertUnauthorized();

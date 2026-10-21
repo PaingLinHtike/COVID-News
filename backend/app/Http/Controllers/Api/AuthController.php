@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Accounts\AccountEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -21,6 +22,8 @@ class AuthController extends Controller
             'remember' => ['sometimes', 'boolean'],
         ]);
         $user = User::create(['name' => trim($data['name']), 'email' => $data['email'], 'password' => Hash::make($data['password'])]);
+        $user->forceFill(['last_login_at' => now(), 'last_seen_at' => now()])->saveQuietly();
+        AccountEvent::record($user, 'account.registered', null, [], $request);
         return response()->json($this->session($user, $request->boolean('remember')), 201);
     }
 
@@ -35,6 +38,12 @@ class AuthController extends Controller
         if (!$user || !Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['The email or password is incorrect.']]);
         }
+        if ($user->isSuspended()) {
+            AccountEvent::record($user, 'login.blocked_suspended', null, [], $request);
+            throw ValidationException::withMessages(['email' => ['Your account has been suspended. Please contact support if you think this is a mistake.']]);
+        }
+        $user->forceFill(['last_login_at' => now(), 'last_seen_at' => now()])->saveQuietly();
+        AccountEvent::record($user, 'login.succeeded', null, [], $request);
         return response()->json($this->session($user, $request->boolean('remember')));
     }
 
@@ -53,12 +62,14 @@ class AuthController extends Controller
         ]);
         if ($user->email !== $data['email']) $user->email_verified_at = null;
         $user->fill($data)->save();
+        AccountEvent::record($user, 'profile.updated', null, ['fields' => ['name', 'email']], $request);
         return response()->json(['user' => $user]);
     }
 
     public function logout(Request $request)
     {
         $token = $request->user()->currentAccessToken();
+        AccountEvent::record($request->user(), 'session.signed_out', null, [], $request);
         if ($token && method_exists($token, 'delete')) $token->delete();
         return response()->json(['message' => 'Signed out.']);
     }

@@ -86,6 +86,20 @@ test('list filters retain search, reset pagination, and no longer offer Apply fi
     assert.doesNotMatch(candidates, /superseded/i);
 });
 
+test('user management keeps private data hidden and protects sensitive actions', () => {
+    const list = fs.readFileSync(path.join(__dirname, '../../resources/views/admin/users.blade.php'), 'utf8');
+    const details = fs.readFileSync(path.join(__dirname, '../../resources/views/admin/user.blade.php'), 'utf8');
+    const layout = fs.readFileSync(path.join(__dirname, '../../resources/views/admin/layout.blade.php'), 'utf8');
+    assert.match(layout, /'admin\.users','users','Users'/);
+    assert.match(list, /data-auto-filter/);
+    assert.match(list, /Search name or email/);
+    assert.match(details, /data-confirm=/);
+    assert.match(details, /Suspend user/);
+    assert.match(details, /Send password-reset email/);
+    assert.match(details, /Private chatbot messages stay private/);
+    assert.doesNotMatch(list + details, /\{\{\s*\$user->password|plainTextToken|reset_token/);
+});
+
 test('delete actions require confirmation and cancellation does not submit', () => {
     const h = harness();
     h.form.dataset.confirm = 'Delete this article? A recoverable copy is kept.';

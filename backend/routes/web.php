@@ -17,6 +17,12 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::middleware(\App\Http\Middleware\DashboardHeaders::class)->group(function () {
+    $passwordReset = \App\Http\Controllers\Auth\PasswordResetController::class;
+    Route::get('reset-password/{token}', [$passwordReset, 'show'])->name('password.reset');
+    Route::post('reset-password', [$passwordReset, 'update'])->middleware('throttle:5,1')->name('password.update');
+});
+
 Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\DashboardHeaders::class)->group(function () {
     Route::get('login', [\App\Http\Controllers\Admin\AuthController::class, 'create'])->name('login');
     Route::post('login', [\App\Http\Controllers\Admin\AuthController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
@@ -36,6 +42,13 @@ Route::prefix('admin')->name('admin.')->middleware(\App\Http\Middleware\Dashboar
         Route::delete('sources/{source}', [$controller, 'deleteSource'])->name('source.delete');
         Route::post('sources/{source}/toggle', [$controller, 'toggleSource'])->name('source.toggle');
         Route::post('fetch', [$controller, 'fetch'])->middleware('throttle:2,1')->name('fetch');
+        $users = \App\Http\Controllers\Admin\UserController::class;
+        Route::get('users', [$users, 'index'])->name('users');
+        Route::get('users/{user}', [$users, 'show'])->name('user');
+        Route::post('users/{user}/suspend', [$users, 'suspend'])->middleware('throttle:10,1')->name('user.suspend');
+        Route::post('users/{user}/reactivate', [$users, 'reactivate'])->middleware('throttle:10,1')->name('user.reactivate');
+        Route::post('users/{user}/password-reset', [$users, 'sendPasswordReset'])->middleware('throttle:3,10')->name('user.password-reset');
+        Route::post('users/{user}/logout-all', [$users, 'logoutAll'])->middleware('throttle:10,1')->name('user.logout-all');
         Route::get('articles', [$controller, 'articles'])->name('articles');
         Route::get('articles/{article}/edit', [$controller, 'articleForm'])->name('article.edit');
         Route::put('articles/{article}', [$controller, 'saveArticle'])->name('article.update');

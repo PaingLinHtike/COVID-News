@@ -6,6 +6,7 @@
 - **Articles → Refresh articles** reloads the current list while keeping its search, filters and page. It does not fetch news or restart indexing.
 - Admin list search inputs no longer contain magnifying-glass icons.
 - **Ask COVID AI** uses the same Laravel/FastAPI RAG service as Expo. It supports new conversations, saved account history, rename/delete, source links, loading feedback and retry. It follows the admin light/dark theme and adapts to small screens.
+- **Users** lists normal Expo accounts with search, status/date filters, safe details, suspension/reactivation, session removal, and password-reset help. Passwords, tokens, and private chatbot messages are never displayed.
 - History belongs to the signed-in account. Using that same account in Expo shares its history; other users' conversations remain private. Chat answers questions; it cannot approve, publish or delete news.
 - The browser uses the admin session and CSRF protection. No RAG token is placed in the browser. Chat requires Laravel and FastAPI; news indexing also requires the News queue.
 - Keep the chat page open until an answer finishes. Successful exchanges are saved in PostgreSQL and restored on return. Failed questions offer a retry with the same request ID to avoid duplicating a saved answer. This does not add a durable background chat worker.

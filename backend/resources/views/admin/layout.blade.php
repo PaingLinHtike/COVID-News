@@ -15,7 +15,7 @@
     <a class="brand" href="{{ route('admin.overview') }}"><span class="brand-mark">+</span><span>COVID<span class="brand-light">NEWS</span><small>EDITORIAL WORKSPACE</small></span></a>
     <p class="nav-label">WORKSPACE</p>
     <nav class="nav-links">
-        @foreach([['admin.overview','grid','Overview','admin.overview'],['admin.candidates','review','Review queue','admin.candidate*'],['admin.articles','article','Articles','admin.article*'],['admin.sources','source','News sources','admin.source*'],['admin.chat','chat','Ask COVID AI','admin.chat*'],['admin.activity','activity','Activity & logs','admin.activity']] as $item)
+        @foreach([['admin.overview','grid','Overview','admin.overview'],['admin.candidates','review','Review queue','admin.candidate*'],['admin.articles','article','Articles','admin.article*'],['admin.sources','source','News sources','admin.source*'],['admin.users','users','Users','admin.user*'],['admin.chat','chat','Ask COVID AI','admin.chat*'],['admin.activity','activity','Activity & logs','admin.activity']] as $item)
         <a href="{{ route($item[0]) }}" class="nav-link {{ request()->routeIs($item[3]) ? 'active' : '' }}" @if(request()->routeIs($item[3])) aria-current="page" @endif>@include('admin.partials.icon',['name'=>$item[1]])<span>{{ $item[2] }}</span></a>
         @endforeach
     </nav>
