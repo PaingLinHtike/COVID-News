@@ -28,6 +28,36 @@ class AuthApiTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
+    public function test_admin_must_use_admin_dashboard_and_receives_no_mobile_token(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'is_admin' => true,
+            'password' => Hash::make('AdminPass123'),
+        ]);
+
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'AdminPass123'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'ADMIN_PORTAL_REQUIRED')
+            ->assertJsonPath('message', 'Administrator accounts must sign in through the admin dashboard.');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertDatabaseHas('user_account_events', [
+            'user_id' => $admin->id,
+            'event' => 'login.blocked_wrong_portal',
+        ]);
+    }
+
+    public function test_old_mobile_token_is_revoked_after_account_becomes_admin(): void
+    {
+        $account = User::factory()->create();
+        $token = $account->createToken('old-mobile-session')->plainTextToken;
+        $account->forceFill(['role' => User::ROLE_ADMIN, 'is_admin' => true])->save();
+
+        $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized()
+            ->assertJsonPath('code', 'ADMIN_PORTAL_REQUIRED');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
     public function test_login_me_and_logout_revoke_the_token(): void
     {
         $user = User::factory()->create(['password' => Hash::make('Password123')]);

@@ -11,6 +11,13 @@ class EnsureSessionFresh
     {
         $user = $request->user();
         $token = $user->currentAccessToken();
+        if (!$user->isUser()) {
+            if ($token && method_exists($token, 'delete')) $token->delete();
+            return response()->json([
+                'message' => 'Administrator accounts can only use the admin dashboard. Please sign in there.',
+                'code' => 'ADMIN_PORTAL_REQUIRED',
+            ], 401);
+        }
         if ($user->isSuspended()) {
             if ($token && method_exists($token, 'delete')) $token->delete();
             return response()->json([

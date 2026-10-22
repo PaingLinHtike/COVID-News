@@ -32,7 +32,7 @@ class NewsApiTest extends TestCase
         $user=User::factory()->create();
         $this->withToken($user->createToken('mobile-session')->plainTextToken);
     }
-    private function callback(NewsCandidate $c, int $update, int $sender=123, string $decision='approve'): array
+    private function telegramCallback(NewsCandidate $c, int $update, int $sender=123, string $decision='approve'): array
     {
         return ['update_id'=>$update,'callback_query'=>['id'=>'cb'.$update,'from'=>['id'=>$sender],'message'=>['chat'=>['id'=>123]],'data'=>$decision.':'.$c->id]];
     }
@@ -106,13 +106,13 @@ class NewsApiTest extends TestCase
     public function test_webhook_verifies_secret_sender_and_duplicate_callbacks(): void
     {
         $c=$this->candidate();
-        $this->postJson('/api/telegram/webhook',$this->callback($c,1))->assertForbidden();
+        $this->postJson('/api/telegram/webhook',$this->telegramCallback($c,1))->assertForbidden();
         $this->withHeader('X-Telegram-Bot-Api-Secret-Token',str_repeat('s',40));
-        $this->postJson('/api/telegram/webhook',$this->callback($c,2,999))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->telegramCallback($c,2,999))->assertOk();
         $this->assertDatabaseCount('articles',0);
-        $this->postJson('/api/telegram/webhook',$this->callback($c,3))->assertOk();
-        $this->postJson('/api/telegram/webhook',$this->callback($c,3))->assertOk();
-        $this->postJson('/api/telegram/webhook',$this->callback($c,4))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->telegramCallback($c,3))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->telegramCallback($c,3))->assertOk();
+        $this->postJson('/api/telegram/webhook',$this->telegramCallback($c,4))->assertOk();
         $this->assertDatabaseCount('articles',1);
         $this->assertDatabaseCount('article_reviews',1);
         $this->assertEquals('approved',$c->fresh()->status);

@@ -12,7 +12,7 @@ class SourceManager
     /** @param TelegramAdmin|User $admin */
     public function save(array $input, $admin, ?NewsSource $source = null): NewsSource
     {
-        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->is_admin), 403);
+        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->isAdmin()), 403);
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'max:150'], 'slug' => ['required','alpha_dash','max:160'],
             'website_url' => ['required','string','max:2048'], 'feed_url' => ['nullable','string','max:2048'],

@@ -42,6 +42,13 @@ class AuthController extends Controller
             AccountEvent::record($user, 'login.blocked_suspended', null, [], $request);
             throw ValidationException::withMessages(['email' => ['Your account has been suspended. Please contact support if you think this is a mistake.']]);
         }
+        if (!$user->isUser()) {
+            AccountEvent::record($user, 'login.blocked_wrong_portal', null, ['portal' => 'mobile'], $request);
+            return response()->json([
+                'message' => 'Administrator accounts must sign in through the admin dashboard.',
+                'code' => 'ADMIN_PORTAL_REQUIRED',
+            ], 403);
+        }
         $user->forceFill(['last_login_at' => now(), 'last_seen_at' => now()])->saveQuietly();
         AccountEvent::record($user, 'login.succeeded', null, [], $request);
         return response()->json($this->session($user, $request->boolean('remember')));

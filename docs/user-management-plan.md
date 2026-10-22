@@ -14,6 +14,7 @@ Implemented in the project and waiting for commit/upload approval.
 - Admin audit records and safe user account events
 - Responsive light/dark admin styles
 - Backend, frontend, and browser regression tests
+- Two-role RBAC with separate user-app and administrator-dashboard sign-in
 
 After pulling the implementation, run the new database migration:
 
@@ -21,6 +22,8 @@ After pulling the implementation, run the new database migration:
 cd backend
 php artisan migrate
 ```
+
+The role migration converts every existing `is_admin = true` account to the `admin` role and removes its old Expo/mobile tokens.
 
 Password-reset email delivery also requires valid `MAIL_*` settings in `backend/.env`.
 
@@ -33,7 +36,14 @@ The user management system is like a school attendance book.
 - An **active** user can sign in and use the app.
 - A **suspended** user is temporarily stopped from using the app.
 
-This project currently has one admin. A large role and permission system is not needed yet.
+This project currently has one admin, so it uses a small **Role-Based Access Control (RBAC)** system with two roles:
+
+| Role | Allowed place | Not allowed |
+| --- | --- | --- |
+| `user` | Expo/mobile app | Admin dashboard |
+| `admin` | Admin dashboard | Expo/mobile app |
+
+Both roles stay in the same `users` table. They do not need separate password tables.
 
 ## 2. Main goal
 
@@ -161,6 +171,7 @@ Add these columns:
 | `suspension_reason` | text | Yes | Reason for the suspension | `Repeated misuse` |
 | `last_login_at` | timestamp | Yes | Most recent successful login | `2026-10-21 14:10:00` |
 | `last_seen_at` | timestamp | Yes | Most recent protected app request | `2026-10-21 15:20:00` |
+| `role` | string | No | Controls which part of the system the account can enter | `user` or `admin` |
 
 Use only two account statuses in the first version:
 
@@ -218,6 +229,9 @@ The backend must check account status in two places.
 ### During login
 
 - Correct password + active account: allow login.
+- A `user` can sign in through Expo but cannot sign in at `/admin/login`.
+- An `admin` can sign in at `/admin/login` but the Expo login returns a clear “use the admin dashboard” message.
+- Changing a user into an admin removes existing mobile tokens.
 - Correct password + suspended account: reject login.
 - Incorrect password: show the normal incorrect-login message.
 
