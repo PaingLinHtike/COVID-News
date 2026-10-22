@@ -19,8 +19,8 @@
     @if($user->isSuspended())<form method="POST" action="{{ route('admin.user.reactivate',$user) }}" data-confirm="Reactivate {{ $user->name }}? They will be allowed to sign in again.">@csrf<button class="button primary full-width">Reactivate user</button></form>
     @else<form method="POST" action="{{ route('admin.user.suspend',$user) }}" data-confirm="Suspend {{ $user->name }} and sign them out from every device?">@csrf<label for="reason">Suspension reason</label><textarea id="reason" name="reason" rows="4" minlength="5" maxlength="500" required placeholder="Explain why access must be stopped.">{{ old('reason') }}</textarea><small class="field-help">The reason is kept in the account history. It is not shown publicly.</small><button class="button danger-outline full-width">Suspend user</button></form>@endif
     <form method="POST" action="{{ route('admin.user.logout-all',$user) }}" data-confirm="Sign {{ $user->name }} out from every mobile device? The account will stay active.">@csrf<button class="button secondary full-width">Sign out all devices</button></form>
-    <form method="POST" action="{{ route('admin.user.password-reset',$user) }}" data-confirm="Send a one-time password-reset email to {{ $user->email }}?">@csrf<button class="button secondary full-width">Send password-reset email</button></form>
-    <p class="helper-note">You cannot see the user's password, reset link, login token, or private messages.</p></section>
+    <p class="helper-note">Use these controls only when the user needs account-access help.</p></section>
 </aside>
 </div>
 @endsection
+

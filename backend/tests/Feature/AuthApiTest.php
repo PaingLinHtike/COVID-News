@@ -21,10 +21,15 @@ class AuthApiTest extends TestCase
         $this->postJson('/api/auth/register', $data)->assertStatus(422)->assertJsonValidationErrors('email');
     }
 
-    public function test_wrong_credentials_do_not_issue_a_token(): void
+    public function test_wrong_email_and_wrong_password_return_different_messages_without_a_token(): void
     {
         User::factory()->create(['email' => 'test@example.com', 'password' => Hash::make('Password123')]);
-        $this->postJson('/api/auth/login', ['email' => 'test@example.com', 'password' => 'wrong'])->assertStatus(422);
+        $this->postJson('/api/auth/login', ['email' => 'missing@example.com', 'password' => 'Password123'])
+            ->assertStatus(422)->assertJsonValidationErrors('email')
+            ->assertJsonPath('errors.email.0', 'No user account was found with this email.');
+        $this->postJson('/api/auth/login', ['email' => 'test@example.com', 'password' => 'wrong'])
+            ->assertStatus(422)->assertJsonValidationErrors('password')
+            ->assertJsonPath('errors.password.0', 'The password does not match this account.');
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
@@ -37,9 +42,9 @@ class AuthApiTest extends TestCase
         ]);
 
         $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'AdminPass123'])
-            ->assertForbidden()
-            ->assertJsonPath('code', 'ADMIN_PORTAL_REQUIRED')
-            ->assertJsonPath('message', 'Administrator accounts must sign in through the admin dashboard.');
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email')
+            ->assertJsonPath('errors.email.0', 'No user account was found with this email.');
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertDatabaseHas('user_account_events', [
             'user_id' => $admin->id,
@@ -100,3 +105,4 @@ class AuthApiTest extends TestCase
         $this->withToken($token->plainTextToken)->getJson('/api/auth/me')->assertUnauthorized();
     }
 }
+

@@ -52,6 +52,39 @@ document.querySelectorAll('form[data-auto-filter] select').forEach(select => {
     select.addEventListener('change', () => select.form.requestSubmit());
 });
 
+const liveUsers = document.querySelector('[data-live-users]');
+const liveUsersStatus = document.querySelector('[data-user-live-status]');
+let usersRefreshRunning = false;
+
+async function refreshUsers() {
+    if (!liveUsers || usersRefreshRunning || document.hidden) return;
+    usersRefreshRunning = true;
+    try {
+        const response = await fetch(liveUsers.dataset.refreshUrl || window.location.href, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error(`User refresh failed with ${response.status}`);
+        const payload = await response.json();
+        if (typeof payload.html !== 'string' || !payload.stats) throw new Error('User refresh returned invalid data');
+        liveUsers.innerHTML = payload.html;
+        Object.entries(payload.stats).forEach(([name, value]) => {
+            const metric = document.querySelector(`[data-user-metric="${name}"]`);
+            if (metric) metric.textContent = String(value);
+        });
+        if (liveUsersStatus) liveUsersStatus.textContent = `Updated automatically at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.`;
+    } catch (error) {
+        if (liveUsersStatus) liveUsersStatus.textContent = 'Automatic update paused. The page will try again.';
+    } finally {
+        usersRefreshRunning = false;
+    }
+}
+
+if (liveUsers) {
+    window.setInterval(refreshUsers, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUsers(); });
+}
+
 // Small progressive enhancements: all ordinary forms work without JavaScript.
 document.querySelectorAll('[data-password-reveal]').forEach(button => {
     const input = document.getElementById(button.getAttribute('aria-controls'));
@@ -156,3 +189,4 @@ window.addEventListener('pageshow', () => {
         });
     });
 });
+

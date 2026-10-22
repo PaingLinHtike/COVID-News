@@ -52,7 +52,11 @@ test('a suspended-account response signs out with the server message', async () 
 test('validation, offline and timeout failures have actionable messages', async () => {
   const api = createHttpClient('http://localhost');
   global.fetch = async () => new Response('{"errors":{"email":["Wrong credentials"]}}', { status: 422 });
-  await assert.rejects(api.request('/auth/login'), /Wrong credentials/);
+  await assert.rejects(api.request('/auth/login'), (error) => {
+    assert.match(error.message, /Wrong credentials/);
+    assert.equal(error.field, 'email');
+    return true;
+  });
   global.fetch = async () => { throw new TypeError('Network request failed'); };
   await assert.rejects(api.request('/chat'), /Check your connection/);
   global.fetch = (_, options) => new Promise((_, reject) => { options.signal.addEventListener('abort', () => reject(new Error('abort'))); });
@@ -80,3 +84,4 @@ test('statistics periods use distinct chart samples', () => {
   assert.equal(Object.keys(periodSamples).length, 4);
   assert.equal(new Set(Object.values(periodSamples).map((sample) => JSON.stringify(sample.values))).size, 4);
 });
+

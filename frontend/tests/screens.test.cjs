@@ -70,3 +70,61 @@ test('sign-up blocks mismatched confirmation, disables submission while pending,
   assert.ok(renderer.root.findAllByType('AppText').some((item) => item.props.children === 'Server unavailable'));
   act(() => renderer.unmount());
 });
+
+test('sign-in shows field-specific errors and replaces social login with administrator support', async () => {
+  const { ApiError } = loadSource('src/services/http-client.ts');
+  const forms = Object.fromEntries(['FormButton', 'FormCheckbox', 'FormField', 'FormNotice', 'FormScreen'].map((name) => [name, name]));
+  forms.isEmail = (value) => /^[^@]+@[^@]+\.[^@]+$/.test(value);
+  const previousSupportEmail = process.env.EXPO_PUBLIC_SUPPORT_EMAIL;
+  process.env.EXPO_PUBLIC_SUPPORT_EMAIL = 'support@example.org';
+  let openedUrl = null;
+  const SignIn = loadSource('src/app/sign-in.tsx', {
+    'react-native': { ...native, Linking: { openURL: async (url) => { openedUrl = url; } } },
+    'expo-image': { Image: 'Image' }, 'expo-router': { router: {} },
+    '@/assets/images/covid-logo.png': {},
+    '@/components/account-form': forms, '@/components/covid-ui': ui,
+    '@/context/theme': { useThemedStyles: (styles) => styles },
+    '@/context/auth': { useAuth: () => ({ notice: null, login: async () => { throw new ApiError('No user account was found with this email.', 422, 'email'); } }) },
+    '@/services/http-client': { ApiError }, '@/services/session-storage': { canRememberSession: true },
+  }).default;
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(SignIn)); });
+  const text = renderer.root.findAllByType('AppText').map((item) => item.props.children).filter((value) => typeof value === 'string');
+  assert.equal(text.includes('Forgot password?'), false);
+  assert.equal(renderer.root.findAllByType('FormButton').some((item) => ['Apple', 'Google'].includes(item.props.title)), false);
+  const field = (label) => renderer.root.findAllByType('FormField').find((item) => item.props.label === label);
+  act(() => { field('Email').props.onChangeText('admin@example.org'); field('Password').props.onChangeText('Password123'); });
+  await act(async () => renderer.root.findAllByType('FormButton').find((item) => item.props.title === 'Sign in').props.onPress());
+  assert.equal(field('Email').props.error, 'No user account was found with this email.');
+  await act(async () => renderer.root.findAllByType('FormButton').find((item) => item.props.title === 'Contact administrator').props.onPress());
+  assert.match(openedUrl, /^mailto:support@example\.org/);
+  if (previousSupportEmail === undefined) delete process.env.EXPO_PUBLIC_SUPPORT_EMAIL;
+  else process.env.EXPO_PUBLIC_SUPPORT_EMAIL = previousSupportEmail;
+  act(() => renderer.unmount());
+});
+
+test('saving a notification preference never changes the Sign out button into a loader', async () => {
+  let finishSave;
+  const Profile = loadSource('src/app/profile.tsx', {
+    'react-native': native, 'expo-image': { Image: 'Image' }, 'expo-router': { router: {} },
+    '@/components/gradient-background': { GradientBackground: 'GradientBackground' },
+    '@/components/covid-ui': { ...ui, Screen: passThrough, useCommonStyles: () => ({ card: {}, pageTitle: {} }) },
+    '@/context/profile-preview': { profileInitials: () => 'TU', useProfilePreview: () => ({ profile: { name: 'Test User', email: 'test@example.org', region: 'Global', verified: true } }) },
+    '@/context/auth': { useAuth: () => ({ signOut: async () => {} }) },
+    '@/context/preferences': { usePreferences: () => ({ preferences: { notifications: { breaking: true, digest: true, statistics: false } }, update: () => new Promise((resolve) => { finishSave = resolve; }) }) },
+    '@/components/account-form': { FormButton: 'FormButton' },
+    '@/context/theme': { useAppTheme: () => theme, useThemedStyles: (styles) => styles },
+  }).default;
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(Profile)); });
+  const signOut = () => renderer.root.findByType('FormButton');
+  assert.equal(signOut().props.loading, false);
+  await act(async () => { renderer.root.findAllByType('Pressable').find((item) => item.props.accessibilityLabel === 'Breaking news alerts').props.onPress(); });
+  assert.equal(signOut().props.title, 'Sign out');
+  assert.equal(signOut().props.loading, false);
+  assert.equal(signOut().props.disabled, true);
+  await act(async () => finishSave());
+  assert.equal(signOut().props.disabled, false);
+  act(() => renderer.unmount());
+});
+

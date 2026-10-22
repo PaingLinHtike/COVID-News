@@ -1,9 +1,11 @@
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status = 0) {
+  field?: string;
+  constructor(message: string, status = 0, field?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.field = field;
   }
 }
 
@@ -43,13 +45,16 @@ export function createHttpClient(baseUrl: string) {
           throw new ApiError('The server returned an unreadable response. Please retry. Check server logs if this continues.', response.status);
         }
         if (!response.ok) {
-          const fields = isRecord(payload) && isRecord(payload.errors) ? Object.values(payload.errors).flat() : [];
-          const detail = fields.find((value) => typeof value === 'string');
+          const validationEntries = isRecord(payload) && isRecord(payload.errors) ? Object.entries(payload.errors) : [];
+          const firstValidation = validationEntries
+            .map(([field, values]) => ({ field, detail: Array.isArray(values) ? values.find((value) => typeof value === 'string') : values }))
+            .find((entry) => typeof entry.detail === 'string');
+          const detail = firstValidation?.detail;
           const fallback = response.status === 401 ? 'Your session has expired. Please sign in again.' : 'The service is unavailable. Please try again.';
           const serverMessage = isRecord(payload) && typeof payload.message === 'string' && payload.message !== 'Unauthenticated.' ? payload.message : fallback;
           const message = typeof detail === 'string' ? detail : serverMessage;
           if (response.status === 401 && requestToken && requestToken === token) onUnauthorized?.(message);
-          throw new ApiError(message, response.status);
+          throw new ApiError(message, response.status, firstValidation?.field);
         }
         if (!isRecord(payload)) throw new ApiError('The server returned an empty or invalid response. Please retry.', response.status);
         return payload;
@@ -64,3 +69,4 @@ export function createHttpClient(baseUrl: string) {
     },
   };
 }
+

@@ -3,11 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\AccountStatusChanged;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -50,6 +49,7 @@ class UserManagementTest extends TestCase
 
     public function test_suspending_a_user_revokes_sessions_and_blocks_login(): void
     {
+        Notification::fake();
         $this->reader->createToken('phone-one');
         $this->reader->createToken('phone-two');
         $this->actingAs($this->admin, 'web')->post('/admin/users/'.$this->reader->id.'/suspend', [
@@ -63,6 +63,12 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $reader->id]);
         $this->assertDatabaseHas('user_account_events', ['user_id' => $reader->id, 'event' => 'account.suspended']);
         $this->assertDatabaseHas('admin_activity_logs', ['action' => 'user.suspended', 'subject_id' => (string) $reader->id]);
+        Notification::assertSentTo($reader, AccountStatusChanged::class, function ($notification, $channels) use ($reader) {
+            $mail = $notification->toMail($reader);
+            return in_array('mail', $channels, true)
+                && $mail->subject === 'Your COVID-19 News account was suspended'
+                && in_array('Reason: Repeated harmful misuse', $mail->introLines, true);
+        });
         $this->postJson('/api/auth/login', ['email' => $reader->email, 'password' => 'ReaderPass123'])
             ->assertStatus(422)->assertJsonValidationErrors('email');
     }
@@ -78,6 +84,7 @@ class UserManagementTest extends TestCase
 
     public function test_reactivation_allows_a_new_login(): void
     {
+        Notification::fake();
         $this->reader->forceFill([
             'account_status' => 'suspended', 'suspended_at' => now(),
             'suspended_by' => $this->admin->id, 'suspension_reason' => 'Temporary review',
@@ -87,6 +94,9 @@ class UserManagementTest extends TestCase
         $this->postJson('/api/auth/login', ['email' => $this->reader->email, 'password' => 'ReaderPass123'])
             ->assertOk()->assertJsonStructure(['token']);
         $this->assertDatabaseHas('user_account_events', ['user_id' => $this->reader->id, 'event' => 'account.reactivated']);
+        Notification::assertSentTo($this->reader, AccountStatusChanged::class, function ($notification) {
+            return $notification->toMail($this->reader)->subject === 'Your COVID-19 News account was reactivated';
+        });
     }
 
     public function test_admin_account_cannot_be_managed_from_reader_routes(): void
@@ -108,21 +118,20 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseHas('user_account_events', ['user_id' => $this->reader->id, 'event' => 'sessions.revoked_by_admin']);
     }
 
-    public function test_admin_can_send_reset_link_and_user_can_reset_password(): void
+    public function test_password_recovery_routes_and_admin_action_are_removed(): void
     {
-        Notification::fake();
-        $this->actingAs($this->admin, 'web')->post('/admin/users/'.$this->reader->id.'/password-reset')->assertRedirect();
-        Notification::assertSentTo($this->reader, ResetPassword::class);
-        $this->assertDatabaseHas('user_account_events', ['user_id' => $this->reader->id, 'event' => 'password.reset_requested_by_admin']);
+        $this->actingAs($this->admin, 'web')
+            ->post('/admin/users/'.$this->reader->id.'/password-reset')->assertNotFound();
+        $this->post('/reset-password')->assertNotFound();
+        $this->get('/reset-password/example-token')->assertNotFound();
+    }
 
-        $token = Password::createToken($this->reader);
-        $this->reader->createToken('old-phone');
-        $this->post('/reset-password', [
-            'token' => $token, 'email' => $this->reader->email,
-            'password' => 'NewReaderPass123', 'password_confirmation' => 'NewReaderPass123',
-        ])->assertOk()->assertSee('Password changed');
-        $this->assertTrue(Hash::check('NewReaderPass123', $this->reader->fresh()->password));
-        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $this->reader->id]);
-        $this->assertDatabaseHas('user_account_events', ['user_id' => $this->reader->id, 'event' => 'password.reset_completed']);
+    public function test_user_list_has_a_live_json_refresh_response(): void
+    {
+        $this->actingAs($this->admin, 'web')->getJson('/admin/users')
+            ->assertOk()
+            ->assertJsonStructure(['html', 'stats' => ['total', 'active', 'suspended', 'new'], 'updated_at'])
+            ->assertJsonFragment(['total' => 1]);
     }
 }
+

@@ -68,7 +68,10 @@ class AdminDashboardTest extends TestCase
     public function test_login_is_real_and_logout_ends_the_web_session(): void
     {
         $this->get('/admin/login')->assertOk()->assertSee('Welcome back');
-        $this->post('/admin/login', ['email'=>$this->admin->email, 'password'=>'wrong'])->assertSessionHasErrors('email');
+        $this->post('/admin/login', ['email'=>$this->admin->email, 'password'=>'wrong'])
+            ->assertSessionHasErrors(['password'=>'Password does not match this administrator account.']);
+        $this->post('/admin/login', ['email'=>'missing@example.org', 'password'=>'DashboardTest123'])
+            ->assertSessionHasErrors(['email'=>'Email does not match an active administrator account.']);
         $this->post('/admin/login', ['email'=>'EDITOR@example.org', 'password'=>'DashboardTest123'])->assertRedirect('/admin');
         $this->assertAuthenticatedAs($this->admin, 'web');
         $this->get('/admin')->assertOk()->assertSee('Your newsroom at a glance')->assertHeader('X-Frame-Options','DENY');
@@ -418,3 +421,4 @@ class AdminDashboardTest extends TestCase
         $this->getJson('/api/articles?section=trending')->assertOk()->assertJsonCount(0, 'data');
     }
 }
+

@@ -17,7 +17,7 @@ export default function ProfileScreen() {
   const commonStyles = useCommonStyles();
   const { signOut } = useAuth();
   const { preferences, update } = usePreferences();
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'notification' | 'theme' | 'signout' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { profile } = useProfilePreview();
   const accountRows: { label: string; value: string; icon: IconName; tint: string; color: string }[] = [
@@ -27,25 +27,25 @@ export default function ProfileScreen() {
   ];
   const { breaking, digest, statistics } = preferences.notifications;
   async function toggle(key: keyof typeof preferences.notifications) {
-    if (busy) return;
-    setBusy(true); setError(null);
+    if (pendingAction) return;
+    setPendingAction('notification'); setError(null);
     try { await update((previous) => ({ ...previous, notifications: { ...previous.notifications, [key]: !previous.notifications[key] } })); }
     catch (error) { setError(error instanceof Error ? error.message : 'Could not save preference.'); }
-    finally { setBusy(false); }
+    finally { setPendingAction(null); }
   }
   async function logout() {
-    if (busy) return;
-    setBusy(true); setError(null);
+    if (pendingAction) return;
+    setPendingAction('signout'); setError(null);
     try { await signOut(); }
     catch { setError('Could not clear the saved session. Please retry sign out.'); }
-    finally { setBusy(false); }
+    finally { setPendingAction(null); }
   }
   async function changeTheme(next: ThemeMode) {
-    if (busy || next === mode) return;
-    setBusy(true); setError(null);
+    if (pendingAction || next === mode) return;
+    setPendingAction('theme'); setError(null);
     try { await setMode(next); }
     catch { setError('Could not save the appearance setting. Please retry.'); }
-    finally { setBusy(false); }
+    finally { setPendingAction(null); }
   }
 
   return (
@@ -72,7 +72,7 @@ export default function ProfileScreen() {
       <AppText weight="bold" color={palette.muted} style={styles.sectionLabel}>APPEARANCE</AppText>
       <View style={[commonStyles.card, styles.appearanceCard]} accessibilityRole="radiogroup">
         {(['system', 'light', 'dark'] as const).map((value) => (
-          <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: mode === value, disabled: busy }} disabled={busy}
+          <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: mode === value, disabled: pendingAction !== null }} disabled={pendingAction !== null}
             onPress={() => { void changeTheme(value); }} style={[styles.themeOption, mode === value && styles.themeOptionActive]}>
             <AppIcon name={value === 'system' ? 'globe' : value === 'dark' ? 'moon' : 'sun'} size={19} color={mode === value ? palette.blue : palette.muted} />
             <AppText weight={mode === value ? 'bold' : 'medium'} color={mode === value ? palette.blue : palette.muted}>{value[0].toUpperCase() + value.slice(1)}</AppText>
@@ -104,7 +104,7 @@ export default function ProfileScreen() {
           title="Breaking news alerts"
           detail="Major developments as they happen"
           value={breaking}
-          disabled={busy}
+          disabled={pendingAction !== null}
           onPress={() => { void toggle('breaking'); }}
         />
         <NotificationRow
@@ -114,7 +114,7 @@ export default function ProfileScreen() {
           title="Daily digest"
           detail="Top stories every morning, 8:00 AM"
           value={digest}
-          disabled={busy}
+          disabled={pendingAction !== null}
           onPress={() => { void toggle('digest'); }}
         />
         <NotificationRow
@@ -125,11 +125,11 @@ export default function ProfileScreen() {
           detail="Weekly summary for your region"
           value={statistics}
           last
-          disabled={busy}
+          disabled={pendingAction !== null}
           onPress={() => { void toggle('statistics'); }}
         />
       </View>
-      <FormButton title="Sign out" loading={busy} style={styles.signOutButton} onPress={() => { void logout(); }} />
+      <FormButton title="Sign out" loading={pendingAction === 'signout'} disabled={pendingAction !== null && pendingAction !== 'signout'} style={styles.signOutButton} onPress={() => { void logout(); }} />
     </Screen>
   );
 }
@@ -202,4 +202,5 @@ const baseStyles = StyleSheet.create({
   toggleThumbOn: { alignSelf: 'flex-end' },
   signOutButton: { backgroundColor: staticPalette.danger },
 });
+
 

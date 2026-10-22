@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\AccountStatusChanged;
 use App\Services\Accounts\AccountEvent;
 use App\Services\News\AdminAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
 
 class UserController extends Controller
 {
@@ -41,6 +41,14 @@ class UserController extends Controller
             'new' => (clone $base)->where('created_at', '>=', now()->startOfMonth())->count(),
         ];
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('admin.partials.users-table', compact('users'))->render(),
+                'stats' => $stats,
+                'updated_at' => now()->toIso8601String(),
+            ]);
+        }
+
         return view('admin.users', compact('users', 'stats', 'status', 'joined'));
     }
 
@@ -72,7 +80,11 @@ class UserController extends Controller
             AdminAudit::record($admin, 'user.suspended', 'user', (string) $locked->id, ['reason' => trim($data['reason'])]);
         });
 
-        return back()->with('success', 'The user was suspended and signed out from all devices.');
+        $mailSent = $this->sendStatusEmail($user->fresh(), 'suspended', trim($data['reason']));
+        if (!$mailSent) {
+            return back()->with('notice', 'The user was suspended and signed out, but the email could not be sent. Check the mail settings.');
+        }
+        return back()->with('success', 'The user was suspended, signed out, and notified by email.');
     }
 
     public function reactivate(Request $request, User $user)
@@ -93,7 +105,11 @@ class UserController extends Controller
             AdminAudit::record($admin, 'user.reactivated', 'user', (string) $locked->id);
         });
 
-        return back()->with('success', 'The user can sign in again.');
+        $mailSent = $this->sendStatusEmail($user->fresh(), 'active');
+        if (!$mailSent) {
+            return back()->with('notice', 'The user can sign in again, but the email could not be sent. Check the mail settings.');
+        }
+        return back()->with('success', 'The user can sign in again and was notified by email.');
     }
 
     public function logoutAll(Request $request, User $user)
@@ -107,22 +123,15 @@ class UserController extends Controller
         return back()->with('success', 'All mobile sessions were removed. The user must sign in again.');
     }
 
-    public function sendPasswordReset(Request $request, User $user)
+    private function sendStatusEmail(User $user, string $status, ?string $reason = null): bool
     {
-        abort_unless($user->isUser(), 422, 'Administrator password recovery is managed separately.');
         try {
-            $status = Password::sendResetLink(['email' => $user->email]);
+            $user->notify(new AccountStatusChanged($status, $reason));
+            return true;
         } catch (\Throwable $error) {
             report($error);
-            return back()->withErrors(['email' => 'The reset email could not be sent. Check the mail settings and try again.']);
+            return false;
         }
-        if ($status !== Password::RESET_LINK_SENT) {
-            return back()->withErrors(['email' => __($status)]);
-        }
-
-        $admin = $request->user('web');
-        AccountEvent::record($user, 'password.reset_requested_by_admin', $admin, [], $request);
-        AdminAudit::record($admin, 'user.password_reset_sent', 'user', (string) $user->id);
-        return back()->with('success', 'Password-reset email sent. The admin cannot see the reset token or password.');
     }
 }
+

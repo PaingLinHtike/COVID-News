@@ -14,7 +14,7 @@ class EnsureSessionFresh
         if (!$user->isUser()) {
             if ($token && method_exists($token, 'delete')) $token->delete();
             return response()->json([
-                'message' => 'Administrator accounts can only use the admin dashboard. Please sign in there.',
+                'message' => 'No user account was found for this saved session. Please sign in again.',
                 'code' => 'ADMIN_PORTAL_REQUIRED',
             ], 401);
         }
@@ -39,3 +39,4 @@ class EnsureSessionFresh
         return $next($request);
     }
 }
+

@@ -35,19 +35,18 @@ class AuthController extends Controller
             'remember' => ['sometimes', 'boolean'],
         ]);
         $user = User::where('email', $data['email'])->first();
-        if (!$user || !Hash::check($data['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => ['The email or password is incorrect.']]);
+        if (!$user || !$user->isUser()) {
+            if ($user && Hash::check($data['password'], $user->password)) {
+                AccountEvent::record($user, 'login.blocked_wrong_portal', null, ['portal' => 'mobile'], $request);
+            }
+            throw ValidationException::withMessages(['email' => ['No user account was found with this email.']]);
+        }
+        if (!Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => ['The password does not match this account.']]);
         }
         if ($user->isSuspended()) {
             AccountEvent::record($user, 'login.blocked_suspended', null, [], $request);
             throw ValidationException::withMessages(['email' => ['Your account has been suspended. Please contact support if you think this is a mistake.']]);
-        }
-        if (!$user->isUser()) {
-            AccountEvent::record($user, 'login.blocked_wrong_portal', null, ['portal' => 'mobile'], $request);
-            return response()->json([
-                'message' => 'Administrator accounts must sign in through the admin dashboard.',
-                'code' => 'ADMIN_PORTAL_REQUIRED',
-            ], 403);
         }
         $user->forceFill(['last_login_at' => now(), 'last_seen_at' => now()])->saveQuietly();
         AccountEvent::record($user, 'login.succeeded', null, [], $request);
@@ -86,3 +85,4 @@ class AuthController extends Controller
         return ['user' => $user, 'token' => $user->createToken($remember ? 'mobile-remembered' : 'mobile-session')->plainTextToken];
     }
 }
+
