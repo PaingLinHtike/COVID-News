@@ -10,7 +10,7 @@ class ArticleApproval
     /** @param TelegramAdmin|User $admin */
     public function decide(string $id, string $decision, $admin, ?int $updateId = null): NewsCandidate
     {
-        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->is_admin), 403);
+        abort_unless(($admin instanceof TelegramAdmin && $admin->is_active) || ($admin instanceof User && $admin->isAdmin()), 403);
         abort_unless(in_array($decision, ['approved','rejected'], true), 422);
         return DB::transaction(function () use ($id, $decision, $admin, $updateId) {
             $sourceId = NewsCandidate::findOrFail($id)->source_id;

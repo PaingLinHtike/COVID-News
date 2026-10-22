@@ -14,6 +14,7 @@ class AdminChatTest extends TestCase
     private function admin(): User
     {
         $user = User::factory()->create();
+        $user->role = User::ROLE_ADMIN;
         $user->is_admin = true;
         $user->save();
         return $user;

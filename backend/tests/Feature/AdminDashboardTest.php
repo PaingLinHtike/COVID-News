@@ -24,6 +24,7 @@ class AdminDashboardTest extends TestCase
         config(['app.key'=>'base64:'.base64_encode(str_repeat('t', 32)), 'news.telegram_enabled'=>false]);
         $this->seed(NewsSeeder::class);
         $this->admin = User::factory()->create(['email'=>'editor@example.org','password'=>Hash::make('DashboardTest123')]);
+        $this->admin->role = User::ROLE_ADMIN;
         $this->admin->is_admin = true;
         $this->admin->save();
         $this->source = NewsSource::create([
@@ -103,20 +104,25 @@ class AdminDashboardTest extends TestCase
     {
         $response = $this->postJson('/api/auth/register', [
             'name'=>'Reader', 'email'=>'reader@example.org', 'password'=>'ReaderTest123',
-            'password_confirmation'=>'ReaderTest123','is_admin'=>true,
+            'password_confirmation'=>'ReaderTest123','role'=>'admin','is_admin'=>true,
         ])->assertCreated();
-        $this->assertFalse(User::where('email','reader@example.org')->first()->is_admin);
+        $reader = User::where('email','reader@example.org')->first();
+        $this->assertTrue($reader->isUser());
+        $this->assertFalse($reader->is_admin);
         $this->withToken($response->json('token'))->patchJson('/api/auth/profile', [
-            'name'=>'Reader', 'email'=>'reader@example.org', 'is_admin'=>true,
+            'name'=>'Reader', 'email'=>'reader@example.org', 'role'=>'admin', 'is_admin'=>true,
         ])->assertOk();
-        $this->assertFalse(User::where('email','reader@example.org')->first()->is_admin);
+        $reader = User::where('email','reader@example.org')->first();
+        $this->assertTrue($reader->isUser());
+        $this->assertFalse($reader->is_admin);
     }
 
     public function test_local_grant_and_revocation_do_not_require_telegram(): void
     {
         $reader = User::factory()->create();
         $this->artisan('admin:grant', ['email'=>$reader->email])->assertExitCode(0);
-        $this->assertTrue($reader->fresh()->is_admin);
+        $this->assertTrue($reader->fresh()->isAdmin());
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id'=>$reader->id]);
         $this->assertDatabaseCount('telegram_admins', 0);
         $this->artisan('admin:grant', ['email'=>$reader->email,'--revoke'=>true])->assertExitCode(0);
         $this->actingAs($reader->fresh(), 'web')->get('/admin')->assertForbidden();
@@ -127,7 +133,7 @@ class AdminDashboardTest extends TestCase
             '--name'=>'New Administrator',
         ])->assertExitCode(0);
         $created = User::where('email','new-admin@example.org')->firstOrFail();
-        $this->assertTrue($created->is_admin);
+        $this->assertTrue($created->isAdmin());
         $this->assertTrue(Hash::check('NewAdminPass123', $created->password));
     }
 

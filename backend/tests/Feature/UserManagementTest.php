@@ -21,7 +21,7 @@ class UserManagementTest extends TestCase
     {
         parent::setUp();
         config(['app.key' => 'base64:'.base64_encode(str_repeat('u', 32))]);
-        $this->admin = User::factory()->create(['name' => 'Administrator', 'is_admin' => true]);
+        $this->admin = User::factory()->create(['name' => 'Administrator', 'role' => User::ROLE_ADMIN, 'is_admin' => true]);
         $this->reader = User::factory()->create([
             'name' => 'Aung Reader', 'email' => 'reader@example.org',
             'password' => Hash::make('ReaderPass123'),
@@ -94,7 +94,7 @@ class UserManagementTest extends TestCase
         $this->actingAs($this->admin, 'web');
         $this->get('/admin/users/'.$this->admin->id)->assertNotFound();
         $this->post('/admin/users/'.$this->admin->id.'/suspend', ['reason' => 'Should never happen'])->assertStatus(422);
-        $this->assertTrue($this->admin->fresh()->is_admin);
+        $this->assertTrue($this->admin->fresh()->isAdmin());
         $this->assertEquals('active', $this->admin->fresh()->account_status);
     }
 

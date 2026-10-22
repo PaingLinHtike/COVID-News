@@ -12,6 +12,9 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_USER = 'user';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -66,5 +69,25 @@ class User extends Authenticatable
     public function isSuspended(): bool
     {
         return $this->account_status === 'suspended';
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->role === $role;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(self::ROLE_ADMIN);
+    }
+
+    public function isUser(): bool
+    {
+        return $this->hasRole(self::ROLE_USER);
+    }
+
+    public function scopeWithRole($query, string $role)
+    {
+        return $query->where('role', $role);
     }
 }

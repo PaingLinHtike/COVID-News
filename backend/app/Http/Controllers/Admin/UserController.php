@@ -19,7 +19,7 @@ class UserController extends Controller
             'status' => 'nullable|in:all,active,suspended',
             'joined' => 'nullable|in:all,7,30,365',
         ]);
-        $query = User::where('is_admin', false)->orderByDesc('created_at');
+        $query = User::withRole(User::ROLE_USER)->orderByDesc('created_at');
         $status = $filters['status'] ?? 'all';
         $joined = $filters['joined'] ?? 'all';
         if ($status !== 'all') $query->where('account_status', $status);
@@ -33,7 +33,7 @@ class UserController extends Controller
         }
 
         $users = $query->paginate(20)->withQueryString();
-        $base = User::where('is_admin', false);
+        $base = User::withRole(User::ROLE_USER);
         $stats = [
             'total' => (clone $base)->count(),
             'active' => (clone $base)->where('account_status', 'active')->count(),
@@ -46,7 +46,7 @@ class UserController extends Controller
 
     public function show(User $user)
     {
-        abort_if($user->is_admin, 404);
+        abort_unless($user->isUser(), 404);
         $user->loadCount('chatConversations');
         $events = $user->accountEvents()->with('actor')->latest('created_at')->paginate(12);
         $activeSessions = $user->tokens()->count();
@@ -57,7 +57,7 @@ class UserController extends Controller
     {
         $data = $request->validate(['reason' => 'required|string|min:5|max:500']);
         $admin = $request->user('web');
-        abort_if($user->is_admin || $user->is($admin), 422, 'Administrator accounts cannot be suspended here.');
+        abort_if(!$user->isUser() || $user->is($admin), 422, 'Administrator accounts cannot be suspended here.');
 
         DB::transaction(function () use ($user, $admin, $data, $request) {
             $locked = User::lockForUpdate()->findOrFail($user->id);
@@ -78,7 +78,7 @@ class UserController extends Controller
     public function reactivate(Request $request, User $user)
     {
         $admin = $request->user('web');
-        abort_if($user->is_admin || $user->is($admin), 422, 'Administrator accounts cannot be changed here.');
+        abort_if(!$user->isUser() || $user->is($admin), 422, 'Administrator accounts cannot be changed here.');
 
         DB::transaction(function () use ($user, $admin, $request) {
             $locked = User::lockForUpdate()->findOrFail($user->id);
@@ -98,7 +98,7 @@ class UserController extends Controller
 
     public function logoutAll(Request $request, User $user)
     {
-        abort_if($user->is_admin, 422, 'Administrator sessions cannot be removed here.');
+        abort_unless($user->isUser(), 422, 'Administrator sessions cannot be removed here.');
         $admin = $request->user('web');
         $count = $user->tokens()->count();
         $user->tokens()->delete();
@@ -109,7 +109,7 @@ class UserController extends Controller
 
     public function sendPasswordReset(Request $request, User $user)
     {
-        abort_if($user->is_admin, 422, 'Administrator password recovery is managed separately.');
+        abort_unless($user->isUser(), 422, 'Administrator password recovery is managed separately.');
         try {
             $status = Password::sendResetLink(['email' => $user->email]);
         } catch (\Throwable $error) {

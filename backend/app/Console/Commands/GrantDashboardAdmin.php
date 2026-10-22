@@ -57,13 +57,16 @@ class GrantDashboardAdmin extends Command
                 $user->password = Hash::make($password);
             }
 
-            // is_admin intentionally cannot be mass assigned by registration/profile endpoints.
-            $user->is_admin = !$this->option('revoke');
+            // Role is intentionally not mass assignable through registration/profile endpoints.
+            $user->role = $this->option('revoke') ? User::ROLE_USER : User::ROLE_ADMIN;
+            // Keep the old flag synchronized during the compatibility period.
+            $user->is_admin = $user->isAdmin();
             $user->save();
+            if ($user->isAdmin()) $user->tokens()->delete();
 
             AdminAudit::record(
                 $user,
-                $user->is_admin ? 'admin.granted_via_cli' : 'admin.revoked_via_cli',
+                $user->isAdmin() ? 'admin.granted_via_cli' : 'admin.revoked_via_cli',
                 'user',
                 (string) $user->id
             );
@@ -75,8 +78,8 @@ class GrantDashboardAdmin extends Command
         }
 
         $this->info($password === null
-            ? 'Dashboard access granted. Sign in at /admin/login with the account password.'
-            : 'Administrator account is ready. Sign in at /admin/login with the email and password you supplied.');
+            ? 'Dashboard access granted and mobile sessions removed. Sign in at /admin/login with the account password.'
+            : 'Administrator account is ready and limited to the admin dashboard. Sign in at /admin/login with the email and password you supplied.');
 
         return 0;
     }
