@@ -26,24 +26,20 @@ class AccountStatusChanged extends Notification
 
     public function toMail($notifiable): MailMessage
     {
-        $mail = (new MailMessage)
-            ->greeting('Hello '.$notifiable->name.',');
+        $subject = $this->status === 'suspended'
+            ? 'Your COVID-19 News account was suspended'
+            : 'Your COVID-19 News account was reactivated';
 
-        if ($this->status === 'suspended') {
-            $mail->subject('Your COVID-19 News account was suspended')
-                ->line('An administrator has suspended your COVID-19 News account.')
-                ->line('You have been signed out and cannot sign in while the account is suspended.');
-
-            if ($this->reason) {
-                $mail->line('Reason: '.$this->reason);
-            }
-
-            return $mail->line('If you believe this is a mistake, please contact your COVID-19 News administrator.');
-        }
-
-        return $mail
-            ->subject('Your COVID-19 News account was reactivated')
-            ->line('An administrator has reactivated your COVID-19 News account.')
-            ->line('You can sign in to the app again using your existing email and password.');
+        return (new MailMessage)
+            ->subject($subject)
+            ->view([
+                'html' => 'emails.account-status-changed',
+                'text' => 'emails.account-status-changed-text',
+            ], [
+                'subject' => $subject,
+                'name' => $notifiable->name,
+                'status' => $this->status,
+                'reason' => $this->reason,
+            ]);
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Middleware\EnsureSessionFresh;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,9 @@ Route::middleware(['auth:sanctum', EnsureSessionFresh::class])->group(function (
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'profile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::patch('/notifications/{id}/read', [NotificationController::class, 'read'])->where('id', '[0-9]+');
     Route::post('/chat', [ChatController::class, 'send']);
     Route::get('/chat/conversations', [ChatController::class, 'conversations']);
     Route::patch('/chat/conversations/{sessionId}', [ChatController::class, 'renameConversation']);

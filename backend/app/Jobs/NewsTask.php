@@ -1,6 +1,7 @@
 <?php
 namespace App\Jobs;
 use App\Models\{Article, NewsCandidate};
+use App\Services\AppNotificationService;
 use App\Services\News\TelegramClient;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,7 +29,7 @@ class NewsTask implements ShouldQueue
         app('queue')->connection(config('news.queue_connection'))->push(new self($action,$target,$payload), '', 'news');
     }
 
-    public function handle(TelegramClient $telegram): void
+    public function handle(TelegramClient $telegram, AppNotificationService $notifications): void
     {
         // Also skip old notification jobs when the dashboard-only mode is enabled.
         if (in_array($this->action, ['preview','message','callback'], true) && !config('news.telegram_enabled')) return;
@@ -70,9 +71,9 @@ class NewsTask implements ShouldQueue
         }
         if ($this->action === 'index') {
             // Serialize indexing with article changes; avoid a late job indexing an archived version.
-            DB::transaction(function () {
+            $indexedArticle = DB::transaction(function () {
                 $article=Article::withTrashed()->with('source')->lockForUpdate()->find($this->target);
-                if (!$article) return;
+                if (!$article) return null;
                 $secret=(string)config('services.rag.ingest_token');
                 if (!$secret) throw new \RuntimeException('RAG_INGEST_TOKEN is not configured.');
                 $client=Http::withHeaders(['X-RAG-Token'=>$secret])->timeout(150);
@@ -90,7 +91,9 @@ class NewsTask implements ShouldQueue
                     ]) : $client->delete($url);
                 if (!$response->successful() || $response->json('status')!=='ok') throw new \RuntimeException('RAG indexing failed. Check the internal service and retry.');
                 $article->update(['rag_indexed_at'=>$publishable ? now() : null,'index_error'=>null]);
+                return $publishable ? $article : null;
             });
+            if ($indexedArticle) $notifications->articleIndexed($indexedArticle);
         }
     }
 

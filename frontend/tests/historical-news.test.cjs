@@ -43,6 +43,7 @@ test('Explore opens historical articles from Home and changes the feed when filt
     '@/components/covid-ui': ui, '@/components/status-panel': { StatusPanel: 'StatusPanel', OfflineBanner: 'OfflineBanner' },
     '@/components/news-feed': { NewsFeed: 'NewsFeed' }, '@/components/news-filters': filters,
     '@/components/account-form': { FormSelect: 'FormSelect' },
+    '@/components/category-artwork': { CategoryArtwork: 'CategoryArtwork' },
     '@/hooks/use-news': { useNewsResource: () => ({ data: [{ id: 1, name: 'Research', slug: 'research' }] }) }, '@/services/news-api': { fetchCategories() {} },
   }).default;
   let renderer;

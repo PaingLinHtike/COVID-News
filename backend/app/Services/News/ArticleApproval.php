@@ -2,6 +2,7 @@
 namespace App\Services\News;
 use App\Models\{Article, Category, NewsCandidate, NewsSource, TelegramAdmin, User};
 use App\Jobs\NewsTask;
+use App\Services\AppNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -42,6 +43,7 @@ class ArticleApproval
                 foreach ($ids as $i=>$categoryId) $pivot[$categoryId]=['is_primary'=>$i===0,'created_at'=>now()];
                 $article->categories()->sync($pivot);
                 $candidate->published_article_id=$article->id;
+                app(AppNotificationService::class)->articlePublished($article);
                 // Insert into the database queue inside this transaction: workers only see it after commit.
                 NewsTask::enqueue('index', $article->id);
             }
